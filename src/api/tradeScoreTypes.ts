@@ -124,6 +124,18 @@ export interface TradeScoreAcceptance {
   unavailable_inputs: string[]
 }
 
+/** A traded player's injury timeline as core scored it (trade-score-v3+). */
+export interface TradeScorePlayerInjury {
+  injury_status: string | null
+  slot: string | null
+  return_date: string | null
+  expected_return_week: number | null
+  injury_type: string | null
+  reported_at: string | null
+  weeks_out: number[]
+  as_of_week_availability: number
+}
+
 export interface TradeScore {
   scoring_version: ScoringVersion
   league_id: string
@@ -165,6 +177,8 @@ export interface TradeScore {
   rest_of_season?: TradeScoreRestOfSeason | null
   // Absent from evidence scored before the acceptance estimate.
   acceptance?: TradeScoreAcceptance | null
+  // Traded players by ESPN id; absent before trade-score-v3.
+  injuries?: Record<string, TradeScorePlayerInjury> | null
   score: {
     our_lineup_gain: number | null
     counterparty_lineup_change: number | null
