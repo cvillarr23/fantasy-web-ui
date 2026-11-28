@@ -31,6 +31,39 @@ export function canFillSlot(position: string, slot: string): boolean {
 export interface HintMove {
   player: LineupPlayerLine
   slot: string
+  /** The slot the starter leaves, in trigger slot names; shown to the user, never submitted. */
+  fromSlot: string
+}
+
+/** The parts of a staged swap that decide what is sent to ESPN. */
+export interface StagedSwap {
+  dropPlayer: LineupPlayerLine
+  addPlayer: LineupPlayerLine
+  slot: string
+  moves: HintMove[]
+}
+
+/** Plain swaps read as before; a chain names each part so nothing moves unseen. */
+export function describeSwap(swap: StagedSwap): string {
+  if (swap.moves.length === 0) return `${swap.dropPlayer.name} → bench, ${swap.addPlayer.name} → ${swap.slot}`
+  return [
+    `Bench ${swap.dropPlayer.name}`,
+    `Start ${swap.addPlayer.name} in ${swap.slot}`,
+    ...swap.moves.map((move) => `Move ${move.player.name} ${move.fromSlot} → ${move.slot}`),
+  ].join(' · ')
+}
+
+/** Identifies one submission: a retry of the same plan reuses its idempotency key, any change (moves included) gets a new one. */
+export function swapSignature(draftKey: string, swaps: StagedSwap[]): string {
+  return JSON.stringify([draftKey, swaps.map((s) => [
+    s.dropPlayer.espn_id, s.addPlayer.espn_id, s.slot, s.moves.map((m) => [m.player.espn_id, m.slot]),
+  ])])
+}
+
+/** Whether a saved chain still holds: each mover can fill its slot and none is the drop or add. */
+export function movesStillValid(drop: LineupPlayerLine, add: LineupPlayerLine, moves: HintMove[]): boolean {
+  return moves.every((m) =>
+    m.player.player_id !== drop.player_id && m.player.player_id !== add.player_id && canFillSlot(m.player.position, m.slot))
 }
 
 export interface HintPlan {
@@ -59,7 +92,7 @@ export function planHint(
   for (const move of swap.moves) {
     const player = starters.find((p) => p.player_id === move.player_id)
     if (!player?.espn_id || !canFillSlot(player.position, move.to_slot)) return null
-    moves.push({ player, slot: move.to_slot })
+    moves.push({ player, slot: move.to_slot, fromSlot: move.from_slot })
   }
   return { slot: swap.slot, moves }
 }

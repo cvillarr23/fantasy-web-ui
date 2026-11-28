@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { DndContext, useDraggable, useDroppable, type DragEndEvent } from '@dnd-kit/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, Badge, Button, Checkbox, Group, Modal, Radio, Stack, Text, Tooltip } from '@mantine/core'
-import { planHint, type HintMove } from './lineupSuggestions'
+import { describeSwap, movesStillValid, planHint, swapSignature, type HintMove } from './lineupSuggestions'
 import { ApiError, getCurrentWeek, triggerLineupSwap } from '../api/client'
 import { queryClient } from '../api/queryClient'
 import { lineupRosterQuery } from '../api/weekReads'
@@ -362,7 +362,7 @@ export function LineupEditor({ config, week = '', banner }: Props) {
       window.sessionStorage.setItem(draftKey, JSON.stringify(swaps.map((swap) => ({
         id: swap.id, dropId: swap.dropPlayer.player_id, dropSlot: swap.dropPlayer.slot,
         addId: swap.addPlayer.player_id, slot: swap.slot,
-        moves: swap.moves.map((move) => ({ playerId: move.player.player_id, slot: move.slot })),
+        moves: swap.moves.map((move) => ({ playerId: move.player.player_id, slot: move.slot, fromSlot: move.fromSlot })),
       }))))
     } catch { /* The editor still works when session storage is unavailable. */ }
   }
@@ -374,7 +374,7 @@ export function LineupEditor({ config, week = '', banner }: Props) {
       if (!canSubmit || live.week !== Number(week)) {
         throw new Error('Lineup changes can only be submitted for the current week. Return to the current week and review your swaps.')
       }
-      const signature = JSON.stringify([draftKey, pendingSwaps.map(s => [s.dropPlayer.espn_id, s.addPlayer.espn_id, s.slot, s.moves.map(m => [m.player.espn_id, m.slot])])])
+      const signature = swapSignature(draftKey, pendingSwaps)
       if (submissionAttempt.current?.signature !== signature) submissionAttempt.current = {signature, key: crypto.randomUUID()}
       return triggerLineupSwap(
         config.team_id,
@@ -411,11 +411,14 @@ export function LineupEditor({ config, week = '', banner }: Props) {
         // A chain survives only whole: if any displaced starter is gone, the plan no longer holds.
         const savedMoves: unknown[] = Array.isArray(item.moves) ? item.moves : []
         const moves: HintMove[] = []
-        for (const saved of savedMoves as { playerId?: unknown; slot?: unknown }[]) {
+        for (const saved of savedMoves as { playerId?: unknown; slot?: unknown; fromSlot?: unknown }[]) {
           const player = fresh.starters.find((p) => p.player_id === saved?.playerId)
-          if (player?.espn_id && typeof saved.slot === 'string') moves.push({ player, slot: saved.slot })
+          if (player?.espn_id && typeof saved.slot === 'string') {
+            moves.push({ player, slot: saved.slot, fromSlot: typeof saved.fromSlot === 'string' ? saved.fromSlot : player.slot })
+          }
         }
-        if (dropPlayer?.espn_id && addPlayer?.espn_id && moves.length === savedMoves.length) {
+        if (dropPlayer?.espn_id && addPlayer?.espn_id && moves.length === savedMoves.length
+          && movesStillValid(dropPlayer, addPlayer, moves)) {
           restored.push({ id: item.id, slot: item.slot, dropPlayer, addPlayer, moves })
         }
       }
@@ -663,10 +666,7 @@ export function LineupEditor({ config, week = '', banner }: Props) {
         <ul className="lineup-swap-pending-list">
           {pendingSwaps.map((swap) => (
             <li key={swap.id}>
-              <span>
-                {swap.dropPlayer.name} → bench, {swap.addPlayer.name} → {swap.slot}
-                {swap.moves.map((move) => `, ${move.player.name} → ${move.slot}`).join('')}
-              </span>
+              <span>{describeSwap(swap)}</span>
               <Button variant="subtle" size="xs" onClick={() => removeSwap(swap.id)}>✕</Button>
             </li>
           ))}
