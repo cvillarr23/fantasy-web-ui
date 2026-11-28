@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { DndContext, useDraggable, useDroppable, type DragEndEvent } from '@dnd-kit/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, Badge, Button, Checkbox, Group, Modal, Radio, Stack, Text, Tooltip } from '@mantine/core'
+import { canApplyHint } from './lineupSuggestions'
 import { ApiError, getCurrentWeek, triggerLineupSwap } from '../api/client'
 import { queryClient } from '../api/queryClient'
 import { lineupRosterQuery } from '../api/weekReads'
@@ -246,13 +247,17 @@ function StarterSlot({
           <Badge color="yellow" size="xs">thin</Badge>
         </Tooltip>
       )}
-      {hintedBenchPlayer && (
+      {hintedBenchPlayer && (canApplyHint(line, hintedBenchPlayer) ? (
         <Tooltip label={`Optimizer suggests starting ${hintedBenchPlayer.name} instead`}>
           <Button size="xs" variant="light" onClick={() => onApplyHint(line, hintedBenchPlayer)}>
             Apply hint
           </Button>
         </Tooltip>
-      )}
+      ) : (
+        // The add can't fill this slot (the optimizer's plan shifts other starters), so a
+        // button would stage a swap ESPN rejects; show the suggestion as text only.
+        <Text size="xs" c="dimmed">Optimizer suggests starting {hintedBenchPlayer.name} instead</Text>
+      ))}
     </div>
   )
 }

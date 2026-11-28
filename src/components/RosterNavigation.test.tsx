@@ -175,3 +175,20 @@ it('keeps Submit off until the live ESPN change is confirmed, and clears the con
   expect((screen.getByRole('checkbox', { name: /live ESPN lineup/ }) as HTMLInputElement).checked).toBe(false)
   expect(submit().disabled).toBe(true)
 })
+
+it('stages a same-position hint into the dropped starter slot', async () => {
+  start('/lineup?week=5')
+  fireEvent.click(await screen.findByRole('button', { name: 'Apply hint' }))
+  expect(await screen.findByText(/Starter → bench, Backup → RB/)).toBeTruthy()
+})
+
+it('shows a chain hint as text without an Apply button when the add cannot fill the slot', async () => {
+  vi.mocked(getLineupRoster).mockResolvedValue({
+    starters: [{ ...player('Starter', 'RB'), suggested_swap: { bench_for: 'Backup', add_player_id: 'Backup' } }],
+    bench: [{ ...player('Backup', 'BE'), position: 'TE' }],
+  })
+  start('/lineup?week=5')
+  expect(await screen.findByText('Optimizer suggests starting Backup instead')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Apply hint' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
+})

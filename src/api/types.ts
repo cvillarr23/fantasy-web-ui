@@ -518,6 +518,28 @@ export interface IrSuggestion {
   reason: string
 }
 
+/** A starter the optimizer shifts to a different lineup slot so the add can take its place. */
+export interface SuggestedSwapMove {
+  /** ESPN's player id. */
+  player_id: string
+  name: string
+  from_slot: string
+  to_slot: string
+}
+
+/**
+ * The optimizer's start/sit hint. A chain swap ends the add in `slot` (not necessarily the
+ * dropped starter's slot) and shifts the displaced starters listed in `moves`. Both are
+ * absent until core serves them; a plain same-slot swap has no moves.
+ */
+export interface SuggestedSwap {
+  bench_for: string
+  add_player_id: string
+  explanation?: string | null
+  slot?: string
+  moves?: SuggestedSwapMove[]
+}
+
 // Mirrors fantasy-core-pipeline's GET /v1/matchup/roster response models. Distinct from
 // PlayerLine (used by /v1/matchup) - no points/projected_points, since this view isn't
 // tied to a scoring period, it's "what's on my roster right now."
@@ -537,7 +559,7 @@ export interface LineupPlayerLine {
   bye_week?: number | null
   headshot_url: string
   deficit_flag: boolean
-  suggested_swap: { bench_for: string; add_player_id: string; explanation?: string | null } | null
+  suggested_swap: SuggestedSwap | null
   net_vorp: number | null
   /** This week's projected fantasy points; null when core has none. */
   projected_points?: number | null

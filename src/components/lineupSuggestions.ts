@@ -6,6 +6,30 @@ export interface Suggestion {
   benchPlayer: LineupPlayerLine
   vorpDelta: number
   explanation?: string | null
+  /** False when the add can't take the dropped starter's slot, so staging it would be rejected. */
+  applicable: boolean
+}
+
+// Positions each ESPN lineup slot accepts. A slot not listed here accepts only its own name.
+const SLOT_POSITIONS: Record<string, readonly string[]> = {
+  FLEX: ['RB', 'WR', 'TE'],
+  'RB/WR': ['RB', 'WR'],
+  'WR/TE': ['WR', 'TE'],
+  'RB/WR/TE': ['RB', 'WR', 'TE'],
+  OP: ['QB', 'RB', 'WR', 'TE'],
+}
+
+const normalizeDefense = (value: string) => (value === 'DST' ? 'D/ST' : value)
+
+export function canFillSlot(position: string, slot: string): boolean {
+  const accepted = SLOT_POSITIONS[slot]
+  const pos = normalizeDefense(position)
+  return accepted ? accepted.includes(pos) : normalizeDefense(slot) === pos
+}
+
+/** Whether Apply can stage this hint as a single add into the dropped starter's slot. */
+export function canApplyHint(starter: LineupPlayerLine, benchPlayer: LineupPlayerLine): boolean {
+  return canFillSlot(benchPlayer.position, starter.slot)
 }
 
 // Statuses that make sitting the starter close to mandatory, regardless of VORP delta.
@@ -28,6 +52,7 @@ export function buildSuggestions(roster: LineupRosterResponse): Suggestion[] {
       benchPlayer,
       vorpDelta: (benchPlayer.net_vorp ?? 0) - (starter.net_vorp ?? 0),
       explanation: starter.suggested_swap.explanation,
+      applicable: canApplyHint(starter, benchPlayer),
     })
   }
   return suggestions.sort((a, b) => {
