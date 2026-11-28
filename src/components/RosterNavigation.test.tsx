@@ -192,3 +192,72 @@ it('shows a chain hint as text without an Apply button when the add cannot fill 
   expect(screen.queryByRole('button', { name: 'Apply hint' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
 })
+
+const chainRoster = (): LineupRosterResponse => ({
+  starters: [
+    { ...player('Brown', 'RB'), suggested_swap: { bench_for: 'Strange', add_player_id: 'Strange', slot: 'FLEX',
+      moves: [{ player_id: 'Pollard', name: 'Pollard', from_slot: 'FLEX', to_slot: 'RB' }] } },
+    player('Pollard', 'RB/WR/TE'),
+  ],
+  bench: [{ ...player('Strange', 'BE'), position: 'TE' }],
+})
+
+it('stages a chain hint as one pending item and submits the swap followed by its moves', async () => {
+  vi.mocked(getLineupRoster).mockResolvedValue(chainRoster())
+  start('/lineup?week=5')
+  fireEvent.click(await screen.findByRole('button', { name: 'Apply hint' }))
+  expect(await screen.findByText(/Bench Brown · Start Strange in FLEX · Move Pollard FLEX → RB/)).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: '✕' })).toHaveLength(1)
+  confirmLiveChange()
+  fireEvent.click(screen.getByRole('button', { name: 'Submit lineup changes' }))
+  await waitFor(() => expect(triggerLineupSwap).toHaveBeenCalled())
+  expect(vi.mocked(triggerLineupSwap).mock.calls[0][1]).toEqual([
+    { drop_player_id: 'espn-Brown', add_player_id: 'espn-Strange', slot: 'FLEX' },
+    { kind: 'move', player_id: 'espn-Pollard', player_name: 'Pollard', slot: 'RB' },
+  ])
+})
+
+it('removes the whole chain with one remove and restores it whole after a reload', async () => {
+  vi.mocked(getLineupRoster).mockResolvedValue(chainRoster())
+  const first = start('/lineup?week=5')
+  fireEvent.click(await screen.findByRole('button', { name: 'Apply hint' }))
+  await screen.findByText(/Move Pollard FLEX → RB/)
+  first.unmount()
+  start('/lineup?week=5')
+  expect(await screen.findByText(/Bench Brown · Start Strange in FLEX · Move Pollard FLEX → RB/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '✕' }))
+  await waitFor(() => expect(screen.queryByText(/Move Pollard/)).toBeNull())
+})
+
+it('replaces a pending chain when a later swap touches one of its movers', async () => {
+  const roster = chainRoster()
+  roster.starters[1] = { ...player('Pollard', 'RB/WR/TE'), suggested_swap: { bench_for: 'Reserve', add_player_id: 'Reserve' } }
+  roster.bench.push(player('Reserve', 'BE'))
+  vi.mocked(getLineupRoster).mockResolvedValue(roster)
+  start('/lineup?week=5')
+  const [chainHint, plainHint] = await screen.findAllByRole('button', { name: 'Apply hint' })
+  fireEvent.click(chainHint)
+  await screen.findByText(/Move Pollard/)
+  fireEvent.click(plainHint)
+  expect(await screen.findByText('Pollard → bench, Reserve → RB/WR/TE')).toBeTruthy()
+  expect(screen.queryByText(/Bench Brown/)).toBeNull()
+  expect(screen.getAllByRole('button', { name: '✕' })).toHaveLength(1)
+})
+
+it('restores a draft saved before chains existed as a plain swap', async () => {
+  sessionStorage.setItem(key, JSON.stringify([{ id: 'old', dropId: 'Starter', addId: 'Backup', slot: 'RB' }]))
+  start('/lineup?week=5')
+  expect(await screen.findByText('Starter → bench, Backup → RB')).toBeTruthy()
+  expect(screen.queryByText(/Some staged swaps were removed/)).toBeNull()
+})
+
+it('drops a saved chain whose mover can no longer fill its slot and says so', async () => {
+  vi.mocked(getLineupRoster).mockResolvedValue(chainRoster())
+  sessionStorage.setItem(key, JSON.stringify([{
+    id: 'chain', dropId: 'Brown', dropSlot: 'RB', addId: 'Strange', slot: 'FLEX',
+    moves: [{ playerId: 'Pollard', slot: 'QB', fromSlot: 'FLEX' }],
+  }]))
+  start('/lineup?week=5')
+  expect(await screen.findByText(/Some staged swaps were removed/)).toBeTruthy()
+  expect(screen.queryByText(/Bench Brown/)).toBeNull()
+})

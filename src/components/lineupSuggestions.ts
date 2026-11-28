@@ -27,9 +27,74 @@ export function canFillSlot(position: string, slot: string): boolean {
   return accepted ? accepted.includes(pos) : normalizeDefense(slot) === pos
 }
 
-/** Whether Apply can stage this hint as a single add into the dropped starter's slot. */
-export function canApplyHint(starter: LineupPlayerLine, benchPlayer: LineupPlayerLine): boolean {
-  return canFillSlot(benchPlayer.position, starter.slot)
+/** A displaced starter the hint shifts into another slot; `slot` is a trigger slot name. */
+export interface HintMove {
+  player: LineupPlayerLine
+  slot: string
+  /** The slot the starter leaves, in trigger slot names; shown to the user, never submitted. */
+  fromSlot: string
+}
+
+/** The parts of a staged swap that decide what is sent to ESPN. */
+export interface StagedSwap {
+  dropPlayer: LineupPlayerLine
+  addPlayer: LineupPlayerLine
+  slot: string
+  moves: HintMove[]
+}
+
+/** Plain swaps read as before; a chain names each part so nothing moves unseen. */
+export function describeSwap(swap: StagedSwap): string {
+  if (swap.moves.length === 0) return `${swap.dropPlayer.name} → bench, ${swap.addPlayer.name} → ${swap.slot}`
+  return [
+    `Bench ${swap.dropPlayer.name}`,
+    `Start ${swap.addPlayer.name} in ${swap.slot}`,
+    ...swap.moves.map((move) => `Move ${move.player.name} ${move.fromSlot} → ${move.slot}`),
+  ].join(' · ')
+}
+
+/** Identifies one submission: a retry of the same plan reuses its idempotency key, any change (moves included) gets a new one. */
+export function swapSignature(draftKey: string, swaps: StagedSwap[]): string {
+  return JSON.stringify([draftKey, swaps.map((s) => [
+    s.dropPlayer.espn_id, s.addPlayer.espn_id, s.slot, s.moves.map((m) => [m.player.espn_id, m.slot]),
+  ])])
+}
+
+/** Whether a saved chain still holds: each mover can fill its slot and none is the drop or add. */
+export function movesStillValid(drop: LineupPlayerLine, add: LineupPlayerLine, moves: HintMove[]): boolean {
+  return moves.every((m) =>
+    m.player.player_id !== drop.player_id && m.player.player_id !== add.player_id && canFillSlot(m.player.position, m.slot))
+}
+
+export interface HintPlan {
+  /** The slot the add ends in, in the trigger's slot names. */
+  slot: string
+  moves: HintMove[]
+}
+
+/**
+ * How Apply stages a hint, or null when it can't be applied. A chain hint (one with moves)
+ * puts the add in the hint's slot and shifts each displaced starter; every mover must be a
+ * starter we can address by ESPN id, matched by `player_id` (never core's id). Without
+ * moves the add takes the dropped starter's own slot, which it must be able to fill.
+ */
+export function planHint(
+  starter: LineupPlayerLine,
+  benchPlayer: LineupPlayerLine,
+  starters: LineupPlayerLine[],
+): HintPlan | null {
+  const swap = starter.suggested_swap
+  if (!swap?.moves?.length) {
+    return canFillSlot(benchPlayer.position, starter.slot) ? { slot: starter.slot, moves: [] } : null
+  }
+  if (!swap.slot || !canFillSlot(benchPlayer.position, swap.slot)) return null
+  const moves: HintMove[] = []
+  for (const move of swap.moves) {
+    const player = starters.find((p) => p.player_id === move.player_id)
+    if (!player?.espn_id || !canFillSlot(player.position, move.to_slot)) return null
+    moves.push({ player, slot: move.to_slot, fromSlot: move.from_slot })
+  }
+  return { slot: swap.slot, moves }
 }
 
 // Statuses that make sitting the starter close to mandatory, regardless of VORP delta.
@@ -52,7 +117,7 @@ export function buildSuggestions(roster: LineupRosterResponse): Suggestion[] {
       benchPlayer,
       vorpDelta: (benchPlayer.net_vorp ?? 0) - (starter.net_vorp ?? 0),
       explanation: starter.suggested_swap.explanation,
-      applicable: canApplyHint(starter, benchPlayer),
+      applicable: planHint(starter, benchPlayer, roster.starters) !== null,
     })
   }
   return suggestions.sort((a, b) => {

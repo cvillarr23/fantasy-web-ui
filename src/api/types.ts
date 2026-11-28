@@ -511,7 +511,16 @@ export type LineupIrMove =
   | { kind: 'ir'; player_id: string; player_name?: string; slot: 'IR' }
   | { kind: 'activate_ir'; player_id: string; player_name?: string; slot: 'BENCH' }
 
-export type LineupSwapInstruction = LineupSwapMove | LineupIrMove
+/** Moves player_id to slot and benches nobody; it follows the swap whose add displaced the
+ * player. player_id is the ESPN id and slot is a trigger slot name (RB, WR, TE, FLEX). */
+export interface LineupSlotMove {
+  kind: 'move'
+  player_id: string
+  player_name?: string
+  slot: string
+}
+
+export type LineupSwapInstruction = LineupSwapMove | LineupSlotMove | LineupIrMove
 
 export interface IrSuggestion {
   action: 'move_to_ir' | 'activate_from_ir'
