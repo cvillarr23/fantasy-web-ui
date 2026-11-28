@@ -20,7 +20,7 @@ export function LineupSuggestionPanel({ roster, onApply }: Props) {
         <Text c="dimmed" size="sm">No suggested changes this week.</Text>
       ) : (
         <ul className="lineup-suggestion-list">
-          {suggestions.map(({ starter, benchPlayer, vorpDelta, explanation }) => (
+          {suggestions.map(({ starter, benchPlayer, vorpDelta, explanation, applicable }) => (
             <li key={starter.player_id} className="lineup-suggestion-row">
               <span className="lineup-suggestion-players">
                 <PlayerCard
@@ -43,9 +43,11 @@ export function LineupSuggestionPanel({ roster, onApply }: Props) {
               <Badge color={vorpDelta > 0 ? 'green' : 'gray'} size="sm">
                 VORP {vorpDelta >= 0 ? '+' : ''}{vorpDelta.toFixed(1)}
               </Badge>
-              <Button size="xs" variant="light" onClick={() => onApply(starter, benchPlayer)}>
-                Apply
-              </Button>
+              {applicable && (
+                <Button size="xs" variant="light" onClick={() => onApply(starter, benchPlayer)}>
+                  Apply
+                </Button>
+              )}
               {explanation && (
                 <Text c="dimmed" size="xs" className="lineup-suggestion-explanation">
                   {explanation}
