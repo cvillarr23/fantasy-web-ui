@@ -192,3 +192,39 @@ it('shows a chain hint as text without an Apply button when the add cannot fill 
   expect(screen.queryByRole('button', { name: 'Apply hint' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
 })
+
+const chainRoster = (): LineupRosterResponse => ({
+  starters: [
+    { ...player('Brown', 'RB'), suggested_swap: { bench_for: 'Strange', add_player_id: 'Strange', slot: 'FLEX',
+      moves: [{ player_id: 'Pollard', name: 'Pollard', from_slot: 'FLEX', to_slot: 'RB' }] } },
+    player('Pollard', 'RB/WR/TE'),
+  ],
+  bench: [{ ...player('Strange', 'BE'), position: 'TE' }],
+})
+
+it('stages a chain hint as one pending item and submits the swap followed by its moves', async () => {
+  vi.mocked(getLineupRoster).mockResolvedValue(chainRoster())
+  start('/lineup?week=5')
+  fireEvent.click(await screen.findByRole('button', { name: 'Apply hint' }))
+  expect(await screen.findByText(/Brown → bench, Strange → FLEX, Pollard → RB/)).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: '✕' })).toHaveLength(1)
+  confirmLiveChange()
+  fireEvent.click(screen.getByRole('button', { name: 'Submit lineup changes' }))
+  await waitFor(() => expect(triggerLineupSwap).toHaveBeenCalled())
+  expect(vi.mocked(triggerLineupSwap).mock.calls[0][1]).toEqual([
+    { drop_player_id: 'espn-Brown', add_player_id: 'espn-Strange', slot: 'FLEX' },
+    { kind: 'move', player_id: 'espn-Pollard', player_name: 'Pollard', slot: 'RB' },
+  ])
+})
+
+it('removes the whole chain with one remove and restores it whole after a reload', async () => {
+  vi.mocked(getLineupRoster).mockResolvedValue(chainRoster())
+  const first = start('/lineup?week=5')
+  fireEvent.click(await screen.findByRole('button', { name: 'Apply hint' }))
+  await screen.findByText(/Pollard → RB/)
+  first.unmount()
+  start('/lineup?week=5')
+  expect(await screen.findByText(/Brown → bench, Strange → FLEX, Pollard → RB/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: '✕' }))
+  await waitFor(() => expect(screen.queryByText(/Pollard → RB/)).toBeNull())
+})

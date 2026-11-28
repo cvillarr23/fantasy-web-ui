@@ -27,9 +27,41 @@ export function canFillSlot(position: string, slot: string): boolean {
   return accepted ? accepted.includes(pos) : normalizeDefense(slot) === pos
 }
 
-/** Whether Apply can stage this hint as a single add into the dropped starter's slot. */
-export function canApplyHint(starter: LineupPlayerLine, benchPlayer: LineupPlayerLine): boolean {
-  return canFillSlot(benchPlayer.position, starter.slot)
+/** A displaced starter the hint shifts into another slot; `slot` is a trigger slot name. */
+export interface HintMove {
+  player: LineupPlayerLine
+  slot: string
+}
+
+export interface HintPlan {
+  /** The slot the add ends in, in the trigger's slot names. */
+  slot: string
+  moves: HintMove[]
+}
+
+/**
+ * How Apply stages a hint, or null when it can't be applied. A chain hint (one with moves)
+ * puts the add in the hint's slot and shifts each displaced starter; every mover must be a
+ * starter we can address by ESPN id, matched by `player_id` (never core's id). Without
+ * moves the add takes the dropped starter's own slot, which it must be able to fill.
+ */
+export function planHint(
+  starter: LineupPlayerLine,
+  benchPlayer: LineupPlayerLine,
+  starters: LineupPlayerLine[],
+): HintPlan | null {
+  const swap = starter.suggested_swap
+  if (!swap?.moves?.length) {
+    return canFillSlot(benchPlayer.position, starter.slot) ? { slot: starter.slot, moves: [] } : null
+  }
+  if (!swap.slot || !canFillSlot(benchPlayer.position, swap.slot)) return null
+  const moves: HintMove[] = []
+  for (const move of swap.moves) {
+    const player = starters.find((p) => p.player_id === move.player_id)
+    if (!player?.espn_id || !canFillSlot(player.position, move.to_slot)) return null
+    moves.push({ player, slot: move.to_slot })
+  }
+  return { slot: swap.slot, moves }
 }
 
 // Statuses that make sitting the starter close to mandatory, regardless of VORP delta.
@@ -52,7 +84,7 @@ export function buildSuggestions(roster: LineupRosterResponse): Suggestion[] {
       benchPlayer,
       vorpDelta: (benchPlayer.net_vorp ?? 0) - (starter.net_vorp ?? 0),
       explanation: starter.suggested_swap.explanation,
-      applicable: canApplyHint(starter, benchPlayer),
+      applicable: planHint(starter, benchPlayer, roster.starters) !== null,
     })
   }
   return suggestions.sort((a, b) => {

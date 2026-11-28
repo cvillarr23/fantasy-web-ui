@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { buildSuggestions, canApplyHint, canFillSlot } from './lineupSuggestions'
+import { buildSuggestions, canFillSlot, planHint } from './lineupSuggestions'
 import { lineupPlayer } from './lineupFixtures'
 import type { LineupRosterResponse } from '../api/types'
 
@@ -28,7 +28,7 @@ it('marks a hint as not applicable when the add cannot fill the dropped starter 
   const roster = chainRoster()
   const [suggestion] = buildSuggestions(roster)
   expect(suggestion.applicable).toBe(false)
-  expect(canApplyHint(roster.starters[0], roster.bench[0])).toBe(false)
+  expect(planHint(roster.starters[0], roster.bench[0], roster.starters)).toBeNull()
 })
 
 it('marks a same-position hint as applicable', () => {
@@ -37,4 +37,32 @@ it('marks a same-position hint as applicable', () => {
     bench: [lineupPlayer('rb2', 'Runner Two', 'RB', 'BE')],
   }
   expect(buildSuggestions(roster)[0].applicable).toBe(true)
+})
+
+const chainHint = { bench_for: 'Brenton Strange', add_player_id: 'strange', slot: 'FLEX',
+  moves: [{ player_id: 'pollard', name: 'Tony Pollard', from_slot: 'FLEX', to_slot: 'RB' }] }
+
+it('plans a chain: the add into the hint slot and each displaced starter into its to_slot', () => {
+  const roster = chainRoster()
+  roster.starters[0].suggested_swap = chainHint
+  const plan = planHint(roster.starters[0], roster.bench[0], roster.starters)
+  expect(plan?.slot).toBe('FLEX')
+  expect(plan?.moves.map((m) => [m.player.player_id, m.slot])).toEqual([['pollard', 'RB']])
+  expect(buildSuggestions(roster)[0].applicable).toBe(true)
+})
+
+it('has no plan when a displaced starter is not on the roster, matching by ESPN player_id only', () => {
+  const roster = chainRoster()
+  roster.starters[0].suggested_swap = chainHint
+  // A starter whose core id equals the mover's id must not be mistaken for it.
+  roster.starters[1] = lineupPlayer('other', 'Other Runner', 'RB', 'FLEX', { core_player_id: 'pollard' })
+  expect(planHint(roster.starters[0], roster.bench[0], roster.starters)).toBeNull()
+})
+
+it('plans a plain hint into the dropped starter slot when moves is empty', () => {
+  const roster: LineupRosterResponse = {
+    starters: [lineupPlayer('rb', 'Runner', 'RB', 'RB', { suggested_swap: { bench_for: 'Runner Two', add_player_id: 'rb2', slot: 'RB', moves: [] } })],
+    bench: [lineupPlayer('rb2', 'Runner Two', 'RB', 'BE')],
+  }
+  expect(planHint(roster.starters[0], roster.bench[0], roster.starters)).toEqual({ slot: 'RB', moves: [] })
 })
