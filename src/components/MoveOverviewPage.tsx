@@ -31,9 +31,11 @@ export function MoveOverviewPage() {
   const kind = params.get('kind') === 'trade' ? 'trade' : 'waiver'
   const incoming = params.getAll('add')
   const outgoing = params.getAll('drop')
+  // The IR move this add waits for, when the add fills the spot that move frees.
+  const afterIrMove = kind === 'waiver' ? params.get('after') : null
   const [rest, setRest] = useState(false)
   const [confirmation, setConfirmed] = useState<{ scope: string; move: MovePreview } | null>(null)
-  const invalidWaiver = kind === 'waiver' && (incoming.length !== 1 || outgoing.length > 1)
+  const invalidWaiver = kind === 'waiver' && (incoming.length !== 1 || outgoing.length > (afterIrMove ? 0 : 1))
   const [error, setError] = useState<string | null>(null)
   const [tracking, setTracking] = useState<string | null>(null)
   const payload = {
@@ -110,6 +112,7 @@ export function MoveOverviewPage() {
         drop ? { ...drop, net_vorp: drop.net_vorp ?? 0 } : undefined,
         submissionKey,
         dryRun,
+        afterIrMove ?? undefined,
       )
     },
     onMutate: () => setError(null),
@@ -151,7 +154,11 @@ export function MoveOverviewPage() {
           onChange={(e) => setRest(e.currentTarget.checked)}
         />
         {invalidWaiver && (
-          <Alert color="red">Waivers support one addition and at most one drop per claim.</Alert>
+          <Alert color="red">
+            {afterIrMove
+              ? 'A claim that waits for an IR move adds one player and drops nobody.'
+              : 'Waivers support one addition and at most one drop per claim.'}
+          </Alert>
         )}
         {!incoming.length && (
           <Alert color="yellow">Choose a move from Waivers or the trade builder first.</Alert>
@@ -377,6 +384,11 @@ export function MoveOverviewPage() {
                 ? 'The worker checks your roster and logs the claim without submitting it.'
                 : 'This submits a real ESPN claim against your current roster.'}
             </Text>
+            {afterIrMove && (
+              <Text size="sm">
+                This claim waits for your IR move to be verified on ESPN, and is cancelled if that move fails.
+              </Text>
+            )}
             <Checkbox
               label="Dry run (don't submit to ESPN)"
               checked={dryRun}

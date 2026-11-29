@@ -28,3 +28,5 @@ Route: `/moves/review`. Reached from **Review move** on Waivers or from the trad
 | Dry run | **Confirm waiver dry run** dialog | Worker simulates the claim without submitting |
 
 Before the dialog opens, the page re-checks the latest roster. Only the exact roster scope and proposal you reviewed can be confirmed. A waiver supports one addition and at most one drop.
+
+When it is opened from **Review add** on an IR-then-add card on Waivers, the link carries the IR move's tracking id (`after=`). The claim is then add-only and is sent with that id, so the gateway holds it until ESPN confirms the IR move and cancels it if the move fails.

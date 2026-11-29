@@ -71,6 +71,7 @@ it('refreshes before confirmation and submits an add-only claim with the display
       undefined,
       expect.any(String),
       false,
+      undefined,
     ),
   )
   expect(previewMove).toHaveBeenCalledTimes(2)
@@ -88,9 +89,26 @@ it('submits a dry run when the toggle is checked', async () => {
       undefined,
       expect.any(String),
       true,
+      undefined,
     ),
   )
   expect(await screen.findByText(/Dry run queued/)).toBeTruthy()
+})
+it('chains an add to the IR move that frees its spot', async () => {
+  start('/moves/review?kind=waiver&week=4&add=1&after=ir-track')
+  fireEvent.click(await screen.findByRole('button', { name: 'Review and submit ESPN claim' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText(/waits for your IR move to be verified/)).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm claim' }))
+  await waitFor(() =>
+    expect(triggerWaiverClaim).toHaveBeenCalledWith(
+      expect.any(Object), expect.objectContaining({ espn_id: '1' }), undefined, expect.any(String), false, 'ir-track',
+    ),
+  )
+})
+it('refuses a drop on a claim chained to an IR move', async () => {
+  start('/moves/review?kind=waiver&week=4&add=1&drop=2&after=ir-track')
+  expect(await screen.findByText(/waits for an IR move adds one player and drops nobody/)).toBeTruthy()
 })
 it('blocks a waiver for a player on another roster and offers a trade evaluation', async () => {
   vi.mocked(previewMove).mockResolvedValue({

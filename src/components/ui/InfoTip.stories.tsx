@@ -73,3 +73,20 @@ export const HandledEscape: Story = {
     }
   },
 }
+
+/** A short explanation that links to the glossary; Tab moves into the link. */
+export const GlossaryLink: Story = {
+  args: { label: 'value over replacement', children: 'Value over a replacement-level player at the same position, per week.', href: 'https://fantasy-docs.roo-net.cc/ui/user-guide/glossary#vorp' },
+  play: async ({ canvas, canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.tab()
+    await waitFor(() => expect(page.getByRole('dialog', { name: 'value over replacement' })).toBeVisible())
+    await userEvent.tab()
+    await expect(page.getByRole('link', { name: 'Learn more in the glossary' })).toHaveFocus()
+    await expect(page.getByRole('link', { name: 'Learn more in the glossary' })).toHaveAttribute('href', 'https://fantasy-docs.roo-net.cc/ui/user-guide/glossary#vorp')
+    await userEvent.tab()
+    await expect(canvas.getByRole('link', { name: 'After the tip' })).toHaveFocus()
+    await waitFor(() => expect(page.queryByRole('dialog')).not.toBeInTheDocument())
+  },
+  render: (args) => <><InfoTip {...args} /> <a href="#after">After the tip</a></>,
+}

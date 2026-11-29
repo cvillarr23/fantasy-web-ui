@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { WaiverPage } from './WaiverPage'
 import { ApiError, getRosterDeficits, getWaiverFreeAgents, getWaiverRecommendations } from '../api/client'
 import { CONFIG_STORAGE_KEY } from '../hooks/useDraftConfig'
+import { queryClient } from '../api/queryClient'
 import type { RosterDeficitsResponse, WaiverRecommendationsResponse } from '../api/types'
 
 vi.mock('../api/client', async (importOriginal) => {
@@ -46,6 +47,7 @@ const recommendations: WaiverRecommendationsResponse = {
 }
 
 beforeEach(() => {
+  queryClient.clear()
   window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify({ league_id: '123', team_id: '8', season: 2026, mode: 'live' }))
 })
 
@@ -110,10 +112,37 @@ it('renders standalone IR moves and open slots even without waiver upgrades', as
   })
   renderPage()
   expect(await screen.findByText('Injured Receiver')).toBeTruthy()
-  expect(screen.getByText('1 open IR slot')).toBeTruthy()
-  expect(screen.getByText('Move to IR')).toBeTruthy()
-  expect(screen.getByText(/Make IR moves directly in ESPN/)).toBeTruthy()
+  expect(screen.getByText(/1 open IR slot\./)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Move Injured Receiver to IR' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: '1 suggested IR move' }).getAttribute('href')).toBe('#ir-moves')
+  expect(screen.getByRole('link', { name: 'No waiver upgrades' })).toBeTruthy()
   expect(screen.queryByRole('link', { name: 'Review move' })).toBeNull()
+})
+
+it('summarizes the page in header pills that link to their sections', async () => {
+  vi.mocked(getRosterDeficits).mockResolvedValue(deficits)
+  vi.mocked(getWaiverRecommendations).mockResolvedValue({
+    ...recommendations, open_roster_slots: 1, bye_crunch_weeks: [9], horizon_weeks: [5, 6, 7, 8],
+  })
+  renderPage()
+  expect((await screen.findByRole('link', { name: '1 waiver upgrade' })).getAttribute('href')).toBe('#waiver-upgrades')
+  expect(screen.getByRole('link', { name: '1 open roster slot' })).toBeTruthy()
+  expect(screen.getByText('Bye crunch: week 9')).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1, name: 'Waivers' })).toBeTruthy()
+  expect(screen.getByText('Week 5 · valued over the next 4 weeks (5–8)')).toBeTruthy()
+})
+
+it('says the upgrade count is loading or unavailable instead of guessing', async () => {
+  vi.mocked(getRosterDeficits).mockResolvedValue(deficits)
+  vi.mocked(getWaiverRecommendations).mockReturnValue(new Promise(() => {}))
+  renderPage()
+  expect(await screen.findByRole('link', { name: '… waiver upgrades' })).toBeTruthy()
+  cleanup()
+  queryClient.clear()
+  vi.mocked(getWaiverRecommendations).mockRejectedValue(new ApiError(503, 'down'))
+  renderPage()
+  expect(await screen.findByRole('link', { name: 'Upgrades unavailable' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
 })
 
 it('fetches the free-agent pool only once Browse free agents is opened', async () => {
