@@ -446,6 +446,10 @@ export interface PlayerLine {
   game_status?: GameStatus | null
   /** Core's live snapshot for this player; null or absent without one. */
   live?: LiveBlock | null
+  /** How the player's `points` add up, for a stored completed week; the lines sum to `points`.
+   * Null or absent for the current week (see `live.breakdown`), a week stored before per-stat
+   * points were kept, or a core that doesn't serve it. */
+  breakdown?: ScoreBreakdownLine[] | null
   headshot_url: string
   deficit_flag: boolean
   suggested_swap: { bench_for: string } | null

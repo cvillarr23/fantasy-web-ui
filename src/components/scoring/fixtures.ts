@@ -57,3 +57,22 @@ export function scoredMatchupFixture(): MatchupResponse {
   matchup.opponent.starters = matchup.opponent.starters.map(withBreakdown)
   return matchup
 }
+
+function withStoredBreakdown(line: PlayerLine): PlayerLine {
+  const breakdown = BREAKDOWNS[line.player_id]
+  if (!breakdown) return line
+  const points = Math.round(breakdown.reduce((sum, l) => sum + l.points, 0) * 100) / 100
+  return { ...line, points, breakdown }
+}
+
+/** A completed week as core stores it: final points and breakdowns on the lines, nothing live. */
+export function storedMatchupFixture(week = 6): MatchupResponse {
+  const matchup = scoredMatchupFixture()
+  const stored = (line: PlayerLine) => withStoredBreakdown({ ...line, live: null })
+  return {
+    ...matchup,
+    week,
+    our_team: { ...matchup.our_team, starters: matchup.our_team.starters.map(stored), bench: matchup.our_team.bench.map(stored) },
+    opponent: { ...matchup.opponent, starters: matchup.opponent.starters.map(stored), bench: matchup.opponent.bench.map(stored) },
+  }
+}

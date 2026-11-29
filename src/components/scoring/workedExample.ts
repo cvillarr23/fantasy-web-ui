@@ -18,9 +18,10 @@ export interface ExamplePlayers {
 }
 
 function examplePlayer(line: PlayerLine): ExamplePlayer[] {
-  const lines = line.live?.breakdown
+  // A live breakdown wins while a game is on; an empty one must not hide the stored one.
+  const lines = line.live?.breakdown?.length ? line.live.breakdown : line.breakdown
   if (!lines?.length) return []
-  const points = line.live?.live_points ?? breakdownTotal(lines)
+  const points = line.live?.live_points ?? line.points ?? breakdownTotal(lines)
   return [{ id: line.player_id, name: line.name, position: line.position, points, lines }]
 }
 
