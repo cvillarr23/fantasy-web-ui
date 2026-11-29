@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerLine } from '../../api/types'
 import { matchupFixture } from '../matchup/fixtures'
-import { scoredMatchupFixture, scoringRules } from './fixtures'
+import { scoredMatchupFixture, scoringRules, storedMatchupFixture } from './fixtures'
 import { defaultExampleId, examplePlayers, multiplyStep, type ExamplePlayer } from './workedExample'
 
 const rules = scoringRules.rules
@@ -23,6 +23,23 @@ describe('examplePlayers', () => {
     const benched: PlayerLine = { ...matchup.our_team.starters[1], player_id: 'b1', slot: 'BE' }
     matchup.our_team.bench = [benched]
     expect(ids(examplePlayers(matchup).mine)).toContain('b1')
+  })
+
+  it("reads a stored week's breakdown and points", () => {
+    const players = examplePlayers(storedMatchupFixture())
+    expect(ids(players.mine)).toEqual(['a1', 'a2'])
+    expect(players.mine[1].points).toBe(16.8)
+    expect(players.mine[1].lines).toHaveLength(3)
+  })
+
+  it('prefers the live breakdown over a stored one', () => {
+    const matchup = scoredMatchupFixture()
+    const line = matchup.our_team.starters.find((l) => l.player_id === 'a2')!
+    line.points = 99
+    line.breakdown = [{ stat_key: 'rec', label: 'Receptions', qty: 1, unit: 'rec', rule_label: null, points: 1 }]
+    const a2 = examplePlayers(matchup).mine.find((p) => p.id === 'a2')!
+    expect(a2.lines).toHaveLength(3)
+    expect(a2.points).toBe(16.8)
   })
 
   it('is empty before anyone has scored', () => {

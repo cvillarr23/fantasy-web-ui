@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test'
 import { mockFetch, type MockRoute } from '../../../.storybook/mockFetch'
 import { DraftConfigContext } from '../../hooks/useDraftConfig'
 import { matchupConfig, matchupFixture } from '../matchup/fixtures'
-import { scoredMatchupFixture, scoringRules } from './fixtures'
+import { scoredMatchupFixture, scoringRules, storedMatchupFixture } from './fixtures'
 import { ScoringGuidePage } from './ScoringGuidePage'
 
 function mockGuide(matchup: Partial<MockRoute>, rules: Partial<MockRoute> = { body: scoringRules }) {
@@ -33,6 +33,19 @@ export const Default: Story = {
     await expect(canvas.getByText('Passing yards: 300 yds × 0.04 = 12')).toBeVisible()
     const example = canvas.getByRole('table', { name: "This week's scoring breakdown" })
     await expect(within(example).getByText('300 yds')).toBeVisible()
+  },
+}
+/** Before kickoff the example shows last week's stored breakdown. */
+export const FromLastWeek: Story = {
+  beforeEach: () => mockFetch([
+    { path: /^\/v1\/scoring\/rules/, body: scoringRules },
+    { path: /^\/v1\/matchup\?.*week=7/, body: matchupFixture() },
+    { path: /^\/v1\/matchup\?.*week=6/, body: storedMatchupFixture(6) },
+    { path: /\/v1\/league\/current-week/, body: { week: 7 } },
+  ]),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText(/from week 6/)).toBeVisible()
+    await expect(await canvas.findByText('Rushing yards: 78 yds × 0.1 = 7.8')).toBeVisible()
   },
 }
 export const NobodyScoredYet: Story = {

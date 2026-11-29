@@ -6,7 +6,7 @@ import { DraftConfigContext } from '../../hooks/useDraftConfig'
 import type { DraftConfig } from '../../api/types'
 import { renderForTest } from '../jobs/renderForTest'
 import { matchupConfig, matchupFixture } from '../matchup/fixtures'
-import { scoredMatchupFixture, scoringRules } from './fixtures'
+import { scoredMatchupFixture, scoringRules, storedMatchupFixture } from './fixtures'
 import { ScoringGuidePage } from './ScoringGuidePage'
 
 vi.mock('../../api/client', async (importOriginal) => ({
@@ -95,6 +95,28 @@ describe('ScoringGuidePage', () => {
     expect(await screen.findByText(/No player in this matchup has scored/)).toBeTruthy()
     expect(within(screen.getByRole('list', { name: 'How a score adds up' })).getAllByRole('listitem')).toHaveLength(4)
     expect(screen.getByText("Multiply it by the league's rule for that stat.")).toBeTruthy()
+  })
+
+  it("falls back to last week's stored breakdown before kickoff", async () => {
+    vi.mocked(getMatchup).mockImplementation(async (_season, week) => (week === 7 ? matchupFixture() : storedMatchupFixture(6)))
+    open()
+    expect(within(await breakdown()).getByText('78 yds')).toBeTruthy()
+    expect(getMatchup).toHaveBeenCalledWith(2026, 6)
+    expect(screen.getByText('Sample Runner A, from week 6')).toBeTruthy()
+    expect(screen.getByText(/That's the player's fantasy score: 16\.8\./)).toBeTruthy()
+  })
+
+  it("doesn't look at last week during games", async () => {
+    open()
+    await breakdown()
+    expect(getMatchup).not.toHaveBeenCalledWith(2026, 6)
+  })
+
+  it('has no earlier week to fall back to in week 1', async () => {
+    vi.mocked(getMatchup).mockResolvedValue(matchupFixture())
+    open('/scoring?week=1')
+    expect(await screen.findByText(/No player in this matchup has scored/)).toBeTruthy()
+    expect(getMatchup).not.toHaveBeenCalledWith(2026, 0)
   })
 
   it('stops loading the example when there is no current week', async () => {

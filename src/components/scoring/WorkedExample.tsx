@@ -18,15 +18,35 @@ function isConfigured(config: DraftConfig): boolean {
   return Boolean(config.league_id && config.team_id)
 }
 
-/** This week's matchup, for the players to pick from and their breakdowns. */
+const NO_PLAYERS: ExamplePlayers = { mine: [], theirs: [] }
+
+function isEmpty({ mine, theirs }: ExamplePlayers): boolean {
+  return !mine.length && !theirs.length
+}
+
+/** The selected week's matchup, for the players to pick from and their breakdowns. When nobody
+ * in it has a breakdown yet (before kickoff, or once live polling has stopped), the previous
+ * week's stored one stands in. */
 function useExampleMatchup() {
   const { config, loading } = useDraftConfig()
   const [week] = useSelectedWeek()
-  const query = useQuery(matchupQuery(config, Number(week)), queryClient)
+  const selected = Number(week)
+  const query = useQuery(matchupQuery(config, selected), queryClient)
+  const selectedPlayers = query.data ? examplePlayers(query.data) : NO_PLAYERS
+  const needsFallback = Boolean(query.data) && isEmpty(selectedPlayers) && selected > 1
+  const previous = useQuery({ ...matchupQuery(config, selected - 1), enabled: needsFallback }, queryClient)
+  const fallbackPlayers = previous.data ? examplePlayers(previous.data) : NO_PLAYERS
+  const useFallback = needsFallback && !isEmpty(fallbackPlayers)
   const needsSetup = !loading && !isConfigured(config)
   // Without a week (off-season, or it hasn't loaded) the matchup is never requested.
-  const waiting = !needsSetup && Number(week) > 0 && query.isPending
-  return { query, needsSetup, waiting }
+  const waiting = !needsSetup && selected > 0 && (query.isPending || (needsFallback && previous.isPending))
+  return {
+    query,
+    needsSetup,
+    waiting,
+    players: useFallback ? fallbackPlayers : selectedPlayers,
+    fallbackWeek: useFallback ? selected - 1 : null,
+  }
 }
 
 function options(label: string, players: ExamplePlayer[]) {
@@ -67,9 +87,8 @@ function Steps({ player, rules }: { player: ExamplePlayer | null; rules: Scoring
 }
 
 export function WorkedExample({ rules }: { rules: ScoringRule[] }) {
-  const { query, needsSetup, waiting } = useExampleMatchup()
+  const { query, needsSetup, waiting, players, fallbackWeek } = useExampleMatchup()
   const [pickedId, setPickedId] = useState<string | null>(null)
-  const players = query.data ? examplePlayers(query.data) : { mine: [], theirs: [] }
   const all = [...players.mine, ...players.theirs]
   // A pick may drop out between polls or weeks, so it falls back to the default.
   const player = all.find((p) => p.id === pickedId) ?? all.find((p) => p.id === defaultExampleId(players)) ?? null
@@ -87,13 +106,13 @@ export function WorkedExample({ rules }: { rules: ScoringRule[] }) {
         <SkeletonRegion label="Loading example"><TextSkeleton lines={4} /></SkeletonRegion>
       )}
       {query.data === null && <EmptyState>No matchup this week, so there is no player to show.</EmptyState>}
-      {query.data && !player && (
+      {query.data && !player && !waiting && (
         <EmptyState>No player in this matchup has scored yet. An example appears once games are under way.</EmptyState>
       )}
       {player && (
         <>
           <PlayerSelect players={players} value={player.id} onChange={setPickedId} />
-          <Text size="sm" fw={600}>{player.name}, this week</Text>
+          <Text size="sm" fw={600}>{player.name}, {fallbackWeek ? `from week ${fallbackWeek}` : 'this week'}</Text>
           <BreakdownTable lines={player.lines} />
         </>
       )}
