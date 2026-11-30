@@ -486,7 +486,10 @@ export interface ScoreboardTeamInfo {
   name: string
   logo_url: string
   score: number
-  projected: number
+  /** ESPN's projected total; null when ESPN sends none. */
+  projected: number | null
+  /** ESPN's chance (0-1) this team wins. Only sent for the matchup period in progress. */
+  win_probability?: number | null
 }
 
 export interface ScoreboardMatchup {
