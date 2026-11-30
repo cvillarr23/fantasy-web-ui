@@ -5,7 +5,7 @@ import { knownScore } from '../matchup/matchupFormat'
 import { TeamLogo } from '../matchup/TeamLogo'
 import { InfoTip } from '../ui/InfoTip'
 import { ScoreValue } from '../ui/ScoreValue'
-import { orient, sideOutcome, sideWinChance, type WeekStatus } from './scoreboardFormat'
+import { orient, sideOutcome, sideWinChance, starterSummary, type WeekStatus } from './scoreboardFormat'
 import { scoreboardGlossary } from './scoreboardGlossary'
 
 function SideRow({ side, other, status, role, logoSize = 32 }: {
@@ -16,6 +16,7 @@ function SideRow({ side, other, status, role, logoSize = 32 }: {
   logoSize?: number
 }) {
   const outcome = sideOutcome(side, other, status)
+  const summary = starterSummary(side)
   return (
     <div className={outcome && outcome !== 'Lost' ? 'scoreboard-side scoreboard-side-ahead' : 'scoreboard-side'}>
       <TeamLogo name={side.name} url={side.logo_url} size={logoSize} />
@@ -27,6 +28,7 @@ function SideRow({ side, other, status, role, logoSize = 32 }: {
             {outcome}
           </Badge>
         )}
+        {summary && <span className="scoreboard-starters">{summary}</span>}
       </div>
       <span className="score-pair">
         <ScoreValue value={knownScore(side.score)} />

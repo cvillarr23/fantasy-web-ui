@@ -12,6 +12,7 @@ Route: `/scoreboard`. Every matchup in the league for the selected week.
 - **Your matchup** comes first, with your team's and your opponent's actual and projected points, the [win chance](./glossary.md#win-chance) and an **Open matchup** button that goes to the [Matchup](./matchup.md) page for that week.
 - **League Matchups** lists every other matchup. The team that is ahead is marked **Leads** (or **Won** / **Lost** once the week is final), and the line under each card names the favorite's win chance.
 - A team that has not scored shows a dash, not 0.0. A team on bye gets its own card.
+- When the pipeline sends starter counts, each team gets a line such as **3 playing · 5 yet to play · 1 done · 1 out**. Without them, the line is left out.
 - The subtitle says whether the week is **Final**, **In progress** or **Not started**. ESPN sends no per-game status here, so this compares the selected week with the league's current week; the current week counts as started once any team has scored.
 
 | Endpoint | Purpose |

@@ -42,6 +42,13 @@ export function orient(matchup: ScoreboardMatchup, teamId: string): [ScoreboardT
   return matchup.away?.team_id === teamId ? [matchup.away, matchup.home] : [matchup.home, matchup.away]
 }
 
+/** "3 playing · 5 yet to play · 1 done · 1 out", or null unless all four counts are known. */
+export function starterSummary(side: ScoreboardTeamInfo): string | null {
+  const { starters_playing: playing, starters_yet_to_play: yetToPlay, starters_done: done, starters_out: out } = side
+  if (playing == null || yetToPlay == null || done == null || out == null) return null
+  return `${playing} playing · ${yetToPlay} yet to play · ${done} done · ${out} out`
+}
+
 export type Outcome = 'Won' | 'Lost' | 'Leads'
 
 /** A text label for who is ahead, so the result never relies on color alone. Nothing until a
@@ -90,7 +97,7 @@ export function ourMatchupPill(ours: ScoreboardMatchup | null, teamId: string, s
   if (status === 'upcoming' || (ourScore == null && theirScore == null)) {
     const margin = projectedMargin(us.projected, them.projected)
     if (margin == null) return { text: 'Your matchup: not started', tone: 'neutral' }
-    return { text: `Your matchup: not started · projected ${formatNumber(margin, { signed: true })}`, tone: margin >= 0 ? 'good' : 'bad' }
+    return { text: `Your matchup: not started · projected ${formatNumber(margin, { signed: true })}`, tone: margin > 0 ? 'good' : margin < 0 ? 'bad' : 'neutral' }
   }
   const diff = (ourScore ?? 0) - (theirScore ?? 0)
   const score = `${formatNumber(ourScore)}–${formatNumber(theirScore)}`

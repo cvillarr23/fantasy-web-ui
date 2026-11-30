@@ -1003,7 +1003,8 @@
 .scoreboard-side-ahead .scoreboard-team-name {
   font-weight: 800;
 }
-.scoreboard-bye-note {
+.scoreboard-bye-note,
+.scoreboard-starters {
   font-size: 12px;
 }
 .scoreboard-side .score-pair {

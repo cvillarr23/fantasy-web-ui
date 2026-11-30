@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closestMatchup, ourMatchupPill, sideOutcome, sideWinChance, splitMatchups, weekStatus } from './scoreboardFormat'
+import { closestMatchup, ourMatchupPill, sideOutcome, sideWinChance, splitMatchups, starterSummary, weekStatus } from './scoreboardFormat'
 import { finalScoreboardFixture, scoreboardFixture, upcomingScoreboardFixture } from './fixtures'
 
 const live = scoreboardFixture().matchups
@@ -71,4 +71,21 @@ describe('ourMatchupPill', () => {
     expect(ourMatchupPill(live[4], '9', 'live').text).toBe('Your team is on bye')
     expect(ourMatchupPill(null, '7', 'live').text).toBe('Your matchup not found')
   })
+})
+
+describe('starterSummary', () => {
+  it('lists all four counts when the pipeline sends them', () => {
+    const side = { ...ours.home!, starters_playing: 3, starters_yet_to_play: 5, starters_done: 1, starters_out: 1 }
+    expect(starterSummary(side)).toBe('3 playing · 5 yet to play · 1 done · 1 out')
+  })
+  it('is null when any count is missing or null', () => {
+    expect(starterSummary(ours.home!)).toBeNull()
+    expect(starterSummary({ ...ours.home!, starters_playing: 3, starters_yet_to_play: 5, starters_done: 1, starters_out: null })).toBeNull()
+  })
+})
+
+it('gives a projected margin of exactly zero a neutral tone', () => {
+  const even = upcomingScoreboardFixture().matchups[1]
+  const tied = { home: { ...even.home!, projected: 105 }, away: { ...even.away!, projected: 105 } }
+  expect(ourMatchupPill(tied, '7', 'upcoming')).toEqual({ text: 'Your matchup: not started · projected 0.0', tone: 'neutral' })
 })

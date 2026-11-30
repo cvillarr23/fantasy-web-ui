@@ -19,6 +19,21 @@ export const InProgress: Story = {
     // The favorite is named in the win chance line as well as in its own row.
     await expect(canvas.getAllByText('Pigskin Prophets')).toHaveLength(2)
     await expect(canvas.getByText(/54% to win/)).toBeVisible()
+    // No starter counts from the pipeline, so no summary line.
+    await expect(canvas.queryByText(/yet to play/)).toBeNull()
+  },
+}
+/** The pipeline sends starter counts, so each side gets a summary line. */
+export const WithStarterCounts: Story = {
+  args: {
+    matchup: {
+      home: { ...raiders.home!, starters_playing: 3, starters_yet_to_play: 5, starters_done: 1, starters_out: 1 },
+      away: { ...raiders.away!, starters_playing: 2, starters_yet_to_play: 4, starters_done: 3, starters_out: 0 },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('3 playing · 5 yet to play · 1 done · 1 out')).toBeVisible()
+    await expect(canvas.getByText('2 playing · 4 yet to play · 3 done · 0 out')).toBeVisible()
   },
 }
 /** A team that has not scored shows a dash, never 0.0. */

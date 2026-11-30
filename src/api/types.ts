@@ -490,6 +490,11 @@ export interface ScoreboardTeamInfo {
   projected: number | null
   /** ESPN's chance (0-1) this team wins. Only sent for the matchup period in progress. */
   win_probability?: number | null
+  /** Starter counts by game state. Older pipelines omit them, and they are null on a bye. */
+  starters_playing?: number | null
+  starters_yet_to_play?: number | null
+  starters_done?: number | null
+  starters_out?: number | null
 }
 
 export interface ScoreboardMatchup {
