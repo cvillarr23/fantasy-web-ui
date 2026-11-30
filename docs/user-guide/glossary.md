@@ -36,3 +36,17 @@ The consensus projection (ESPN and Sleeper combined) for the week you are viewin
 ## ESPN rank and consensus rank
 
 **ESPN rank** (for example `RB24`) is the player's rank at his position across all ESPN leagues. **Consensus #N** ranks him by the consensus projection at his position for the viewed week.
+
+## Actual points
+
+The fantasy points a team or player has **scored so far** in the week you are viewing. A dash means nothing has been scored yet, usually because the games have not started. It is never shown as 0.0 for a game that has not been played.
+
+On Scoreboard and Matchup, a team's **Projected** total next to it is ESPN's estimate for the whole week, not the consensus projection Waivers uses.
+
+## Win chance
+
+How likely a team is to win its matchup this week, as a percentage.
+
+- While games are under way, it is **ESPN's live win probability**.
+- Before kickoff, or when ESPN sends none, it is **our own estimate** from the projected totals, marked "(estimate)". It treats the projected margin as the most likely result, with a typical swing of about 25 points either way, so use it as a rough guide.
+- A finished week shows the result instead.

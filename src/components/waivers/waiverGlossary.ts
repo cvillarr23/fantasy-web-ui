@@ -1,9 +1,4 @@
-/** The docs site's glossary page; each term links to its own heading there. */
-export const GLOSSARY_URL = 'https://fantasy-docs.roo-net.cc/ui/user-guide/glossary'
-
-export function glossaryHref(anchor: string): string {
-  return `${GLOSSARY_URL}#${anchor}`
-}
+import { glossaryHref } from '../ui/glossaryHref'
 
 /** One-sentence explanations for terms on the Waivers page, shown through InfoTip. The
  * glossary page holds the full explanation. */
