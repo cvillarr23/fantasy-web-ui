@@ -100,7 +100,7 @@ export function WaiverRecommendationPanel({
                 <Text fw={700} component="span">
                   <PlayerNameButton
                     name={move.player.name}
-                    onOpen={move.player.core_player_id != null && onOpenPlayer ? () => onOpenPlayer(move.player.core_player_id) : undefined}
+                    onOpen={move.player.core_player_id != null && onOpenPlayer ? () => onOpenPlayer(String(move.player.core_player_id)) : undefined}
                   />
                 </Text>
                 <Text size="sm" component="span">{move.player.pro_team}</Text>
