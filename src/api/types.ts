@@ -618,7 +618,7 @@ export interface WaiverPlayerSummary {
   espn?: EspnOwnership | null
   /** Core's own player id, which opens the player popover. Never derived from espn_id: the
    * two id spaces overlap. Absent until core serves it. */
-  core_player_id?: number | null
+  core_player_id?: string | null
   /** The ESPN+Sleeper consensus projection for the viewed week, the number the lineup
    * optimizer uses. Absent until core serves it. */
   projected_points?: number | null

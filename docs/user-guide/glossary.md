@@ -35,7 +35,7 @@ The consensus projection (ESPN and Sleeper combined) for the week you are viewin
 
 ## ESPN rank and consensus rank
 
-**ESPN rank** (for example `RB24`) is the player's rank at his position across all ESPN leagues. **Consensus #N** ranks him by the consensus projection at his position for the viewed week.
+**ESPN rank** (for example `RB24` in the ESPN market line) is the player's rank at his position across all ESPN leagues. **Consensus rank** ranks him by the consensus projection at his position for the viewed week; a Waivers card shows it as the player's position label (for example `WR12`), or the bare position when core has no rank for him.
 
 ## Actual points
 
