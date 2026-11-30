@@ -143,7 +143,7 @@ it('opens the player popover from a name only when core identifies the player', 
   const onOpenPlayer = vi.fn()
   renderPanel({
     onOpenPlayer,
-    recommendations: [{ ...recommendation, free_agent: { ...recommendation.free_agent, core_player_id: 101 } }],
+    recommendations: [{ ...recommendation, free_agent: { ...recommendation.free_agent, core_player_id: '101' } }],
   })
   fireEvent.click(screen.getByRole('button', { name: 'Some Back' }))
   expect(onOpenPlayer).toHaveBeenCalledWith('101')
@@ -253,22 +253,30 @@ it('shows the ESPN rank and market line under the add and the drop, cold on the 
   })
   const add = side('Add to your roster')
   const drop = side('Drop from your roster')
-  expect(within(add).getByTitle('ESPN positional rank, all leagues')).toHaveProperty('textContent', 'RB24')
+  expect(add.querySelector('.espn-line')?.textContent).toContain('RB24')
   expect(add.querySelector('.espn-cold')).toBeNull()
-  expect(within(drop).getByTitle('ESPN positional rank, all leagues')).toHaveProperty('textContent', 'RB41')
+  expect(drop.querySelector('.espn-line')?.textContent).toContain('RB41')
   expect(drop.querySelector('.espn-cold')).not.toBeNull()
 })
 
-it('shows the consensus rank next to the ESPN rank once core sends it', () => {
-  renderPanel({ recommendations: [{ ...recommendation, free_agent: { ...recommendation.free_agent, consensus_pos_rank: 12 } }] })
-  expect(within(side('Add to your roster')).getByText('Consensus #12')).toBeTruthy()
-  expect(within(side('Drop from your roster')).queryByText(/Consensus/)).toBeNull()
+it('shows the position once, ranked by consensus when core sends a rank and bare otherwise', () => {
+  renderPanel({
+    recommendations: [{
+      ...recommendation,
+      free_agent: { ...recommendation.free_agent, position: 'WR', consensus_pos_rank: 12 },
+      bench_player: { ...recommendation.bench_player!, position: 'WR', consensus_pos_rank: null },
+    }],
+  })
+  const addLabels = side('Add to your roster').querySelectorAll('.waiver-pos')
+  expect([...addLabels].map((el) => el.textContent)).toEqual(['WR12'])
+  const dropLabels = side('Drop from your roster').querySelectorAll('.waiver-pos')
+  expect([...dropLabels].map((el) => el.textContent)).toEqual(['WR'])
 })
 
 it('leaves both sides without a rank or market line when ESPN has no data', () => {
   renderPanel()
   expect(screen.queryByText('ESPN')).toBeNull()
-  expect(screen.queryByTitle('ESPN positional rank, all leagues')).toBeNull()
+  expect(document.querySelector('.espn-line')).toBeNull()
 })
 
 it('points an empty list at the free-agent browser', () => {

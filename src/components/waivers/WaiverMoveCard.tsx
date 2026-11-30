@@ -46,24 +46,25 @@ function PlayerSide({ kind, player, week, onOpenPlayer }: {
   week: number
   onOpenPlayer?: (playerId: string) => void
 }) {
-  const id = player?.core_player_id != null ? String(player.core_player_id) : null
-  const rank = formatPosRank(player?.position, player?.espn?.pos_rank)
+  const id = player?.core_player_id ?? null
+  // One position label: ranked by the consensus projection when core sends a rank, else bare.
+  // ESPN's own rank stays in the market line below.
+  const consensusRank = formatPosRank(player?.position, player?.consensus_pos_rank)
   return (
     <div className={`move-side ${kind}`}>
       <h3>{SIDE_LABELS[kind]}</h3>
       {player ? (
         <>
           <Group gap={6} wrap="wrap">
-            <span className="waiver-pos">{player.position ?? '—'}</span>
+            <span
+              className="waiver-pos"
+              title={consensusRank ? 'Rank by the ESPN+Sleeper consensus projection at his position this week' : undefined}
+            >
+              {consensusRank ?? player.position ?? '—'}
+            </span>
             <Text fw={700} component="span">
               <PlayerNameButton name={player.name} onOpen={id && onOpenPlayer ? () => onOpenPlayer(id) : undefined} />
             </Text>
-            {rank && <span className="waiver-rank" title="ESPN positional rank, all leagues">{rank}</span>}
-            {player.consensus_pos_rank != null && (
-              <span className="waiver-rank" title="Rank by the ESPN+Sleeper consensus projection at his position this week">
-                Consensus #{player.consensus_pos_rank}
-              </span>
-            )}
             <InjuryBadge status={player.injury_status} />
             <ByeBadge byeWeek={player.bye_week} week={week} />
           </Group>

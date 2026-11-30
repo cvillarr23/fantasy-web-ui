@@ -17,8 +17,8 @@ const none = { rumor_sentiment: null, rumor_confidence: null, rumor_suggested_ac
 /** A swap that starts in three of four weeks and covers the week 9 bye crunch. */
 export const swapRec: WaiverRecommendation = {
   ...none, kind: 'swap', position: 'RB', vorp_delta: 3.4,
-  free_agent: player({ espn_id: '5001', core_player_id: 501, name: 'Rory Dalton', pro_team: 'DAL', bye_week: 10, net_vorp: 3.9, projected_points: 11.2, espn: espn(24, 41, 9) }),
-  bench_player: player({ espn_id: '5002', core_player_id: 502, name: 'Zane Mosley', pro_team: 'CIN', bye_week: 12, net_vorp: 0.5, projected_points: 6.0, espn: espn(47, 8, -6) }),
+  free_agent: player({ espn_id: '5001', core_player_id: '501', name: 'Rory Dalton', pro_team: 'DAL', bye_week: 10, net_vorp: 3.9, projected_points: 11.2, espn: espn(24, 41, 9) }),
+  bench_player: player({ espn_id: '5002', core_player_id: '502', name: 'Zane Mosley', pro_team: 'CIN', bye_week: 12, net_vorp: 0.5, projected_points: 6.0, espn: espn(47, 8, -6) }),
   weekly_lineup_gains: [{ week: 7, delta: 2.1 }, { week: 8, delta: 1.8 }, { week: 9, delta: 2.3 }, { week: 10, delta: 0 }],
   horizon_lineup_gain: 6.2,
   bye_fill: { week: 9, lineup_gain: 2.3 },
@@ -27,7 +27,7 @@ export const swapRec: WaiverRecommendation = {
 /** Worth more than the bench, but never starts: the lineup gain is +0.0 every week. */
 export const depthOnlyRec: WaiverRecommendation = {
   ...none, kind: 'add', position: 'WR', vorp_delta: 2.9, bench_player: null,
-  free_agent: player({ espn_id: '5003', core_player_id: 503, name: 'Jalen Marsh', position: 'WR', pro_team: 'TB', net_vorp: 2.9, projected_points: 9.8, espn: espn(52, 18, 4) }),
+  free_agent: player({ espn_id: '5003', core_player_id: '503', name: 'Jalen Marsh', position: 'WR', pro_team: 'TB', net_vorp: 2.9, projected_points: 9.8, espn: espn(52, 18, 4) }),
   weekly_lineup_gains: [{ week: 7, delta: 0 }, { week: 8, delta: 0 }, { week: 9, delta: 0 }, { week: 10, delta: 0 }],
   horizon_lineup_gain: 0,
 }
@@ -35,8 +35,8 @@ export const depthOnlyRec: WaiverRecommendation = {
 /** An Out add: no help this week, and the gain comes later. */
 export const outRec: WaiverRecommendation = {
   ...none, kind: 'swap', position: 'WR', vorp_delta: 2.4,
-  free_agent: player({ espn_id: '5004', core_player_id: 504, name: 'Tavon Bell', position: 'WR', pro_team: 'HOU', bye_week: 14, injury_status: 'OUT', net_vorp: 2.8, projected_points: null, espn: espn(31, 35, -2) }),
-  bench_player: player({ espn_id: '5005', core_player_id: 505, name: 'Cole Kessler', position: 'TE', pro_team: 'CHI', bye_week: 7, net_vorp: 0.4, espn: espn(22, 12, -3) }),
+  free_agent: player({ espn_id: '5004', core_player_id: '504', name: 'Tavon Bell', position: 'WR', pro_team: 'HOU', bye_week: 14, injury_status: 'OUT', net_vorp: 2.8, projected_points: null, espn: espn(31, 35, -2) }),
+  bench_player: player({ espn_id: '5005', core_player_id: '505', name: 'Cole Kessler', position: 'TE', pro_team: 'CHI', bye_week: 7, net_vorp: 0.4, espn: espn(22, 12, -3) }),
   weekly_lineup_gains: [{ week: 7, delta: null }, { week: 8, delta: 1.2 }, { week: 9, delta: 1.5 }, { week: 10, delta: 1.4 }],
   horizon_lineup_gain: 4.1,
 }
