@@ -11,6 +11,8 @@ export function useEspnSort<T>(rows: T[] | undefined, getEspn: (row: T) => EspnO
   return {
     sorted, sort,
     toggle: (key: EspnSortKey) => setSort((current) => nextEspnSort(current, key)),
+    /** Sorts by one column in its natural direction. */
+    pick: (key: EspnSortKey) => setSort(nextEspnSort(null, key)),
     reset: () => setSort(null),
   }
 }

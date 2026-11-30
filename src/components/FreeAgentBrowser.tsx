@@ -10,7 +10,7 @@ import { EspnCells, EspnHeaders } from './player/EspnColumns'
 import { ESPN_COLUMN_COUNT, useEspnSort } from './player/useEspnSort'
 import { InjuryBadge } from './player/InjuryBadge'
 import { PlayerNameButton } from './player/PlayerNameButton'
-import { formatPosRank } from './player/espnMarket'
+import { formatPosRank, type EspnSortKey } from './player/espnMarket'
 import { TableRowsSkeleton } from './skeletons'
 import { Pager } from './ui/Pager'
 import { ErrorAlert } from './ui/ErrorAlert'
@@ -24,6 +24,12 @@ const COLUMN_COUNT = 5 + ESPN_COLUMN_COUNT
 const SERVER_SORTS: { key: FreeAgentSort; label: string }[] = [
   { key: 'projected', label: 'Projected' },
   { key: 'vorp', label: 'VORP' },
+]
+const PHONE_ESPN_SORTS: { value: EspnSortKey; label: string }[] = [
+  { value: 'rank', label: 'ESPN rank' },
+  { value: 'start', label: 'ESPN start %' },
+  { value: 'bench', label: 'ESPN bench %' },
+  { value: 'change', label: 'ESPN 1-day change' },
 ]
 // Below this width the table turns into one card per player.
 const CARDS_QUERY = '(max-width: 720px)'
@@ -123,11 +129,14 @@ export function FreeAgentBrowser({ config, week, openRosterSlots, onOpenPlayer }
         {cards && (
           <Select
             label="Sort by"
-            data={[...SERVER_SORTS.map(({ key, label }) => ({ value: key, label })), { value: 'rank', label: 'ESPN rank' }]}
-            value={espnSort.sort?.key === 'rank' ? 'rank' : sort}
+            // Every sort the table offers, so the picker always names the active one, including
+            // an ESPN column picked before the viewport narrowed.
+            data={[...SERVER_SORTS.map(({ key, label }) => ({ value: key, label })), ...PHONE_ESPN_SORTS]}
+            value={espnSort.sort?.key ?? sort}
             allowDeselect={false}
             onChange={(v) => {
-              if (v === 'rank') { if (espnSort.sort?.key !== 'rank') espnSort.toggle('rank') }
+              const espnKey = PHONE_ESPN_SORTS.find((option) => option.value === v)?.value
+              if (espnKey) espnSort.pick(espnKey)
               else if (v) sortServer(v as FreeAgentSort)
             }}
           />

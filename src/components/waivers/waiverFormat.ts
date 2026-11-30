@@ -21,14 +21,21 @@ const UNAVAILABLE_STATUSES: Record<string, string> = {
   OUT: 'Out',
   IR: 'on IR',
   INJURY_RESERVE: 'on IR',
-  DOUBTFUL: 'Doubtful',
   SUSPENSION: 'suspended',
 }
 
-/** Why an added player won't help in the viewed week, or null when nothing stops him. */
-export function unavailableReason(player: WaiverPlayerSummary, week: number | null): string | null {
-  const status = UNAVAILABLE_STATUSES[(player.injury_status ?? '').toUpperCase()]
-  if (status) return `${player.name} is listed ${status}`
-  if (week != null && player.bye_week === week) return `${player.name} is on bye`
+export interface Availability {
+  /** `out`: he can't play this week. `doubtful`: he probably won't, but might. */
+  kind: 'out' | 'doubtful'
+  reason: string
+}
+
+/** Whether an added player can help in the viewed week; null when nothing stands in his way. */
+export function availability(player: WaiverPlayerSummary, week: number | null): Availability | null {
+  const injury = (player.injury_status ?? '').toUpperCase()
+  const status = UNAVAILABLE_STATUSES[injury]
+  if (status) return { kind: 'out', reason: `${player.name} is listed ${status}` }
+  if (week != null && player.bye_week === week) return { kind: 'out', reason: `${player.name} is on bye` }
+  if (injury === 'DOUBTFUL') return { kind: 'doubtful', reason: `${player.name} is listed Doubtful` }
   return null
 }

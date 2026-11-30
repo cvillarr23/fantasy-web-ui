@@ -178,3 +178,19 @@ it('sorts the loaded rows by a clicked ESPN column without re-querying', async (
   expect(names()[2]).toContain('Unranked')
   expect(getWaiverFreeAgents).toHaveBeenCalledTimes(1)
 })
+
+it('names the active sort in the phone picker, including an ESPN column', async () => {
+  vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+    matches: query === '(max-width: 720px)', media: query, onchange: null,
+    addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+  }))
+  vi.mocked(getWaiverFreeAgents).mockResolvedValue(response())
+  renderBrowser()
+  await screen.findByRole('list', { name: 'Free agents' })
+  const picker = screen.getByLabelText('Sort by', { selector: 'input' }) as HTMLInputElement
+  expect(picker.value).toBe('VORP')
+  fireEvent.click(picker)
+  fireEvent.click(await screen.findByRole('option', { name: 'ESPN start %', hidden: true }))
+  await waitFor(() => expect(picker.value).toBe('ESPN start %'))
+  expect(getWaiverFreeAgents).toHaveBeenCalledTimes(1)
+})

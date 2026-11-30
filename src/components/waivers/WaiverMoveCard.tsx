@@ -12,7 +12,7 @@ import { formatNumber } from '../ui/formatNumber'
 import { StatTile } from '../ui/StatTile'
 import { WaiverGainBreakdown } from './WaiverGainBreakdown'
 import { WaiverIrMoveButton } from './WaiverIrMoveButton'
-import { isDepthOnly, unavailableReason, weekRange } from './waiverFormat'
+import { availability, isDepthOnly, weekRange } from './waiverFormat'
 import { waiverGlossary } from './waiverGlossary'
 
 interface Props {
@@ -107,7 +107,7 @@ export function WaiverMoveCard({ rec, config, week, horizonWeeks, onOpenPlayer }
   const outgoing = kind === 'ir_and_add' ? rec.ir_player : kind === 'swap' ? rec.bench_player : null
   const canReviewSwap = kind === 'swap' && Boolean(rec.free_agent.espn_id && rec.bench_player?.espn_id)
   const canReviewAdd = Boolean(rec.free_agent.espn_id)
-  const unavailable = unavailableReason(rec.free_agent, week)
+  const status = availability(rec.free_agent, week)
   const badges = [
     rec.bye_fill && <Badge key="bye" color="teal" variant="light">Covers Wk {rec.bye_fill.week} bye</Badge>,
     kind === 'add' && <Badge key="slot" color="gray" variant="light">Fills open slot</Badge>,
@@ -148,9 +148,14 @@ export function WaiverMoveCard({ rec, config, week, horizonWeeks, onOpenPlayer }
         <WaiverGainBreakdown total={rec.horizon_lineup_gain} weeks={rec.weekly_lineup_gains ?? []}
           caption={rec.horizon_lineup_gain == null ? 'Not scored' : `total, ${range}`} />
       </div>
-      {unavailable && (
+      {status?.kind === 'out' && (
         <Note tone="warn" title={`Won't help in week ${week}.`}>
-          {unavailable} this week. Any gain comes from later weeks. Open his card for the latest news.
+          {status.reason} this week. Any gain comes from later weeks. Open his card for the latest news.
+        </Note>
+      )}
+      {status?.kind === 'doubtful' && (
+        <Note tone="info" title={`Doubtful for week ${week}.`}>
+          {status.reason}. Check his news before counting on him this week.
         </Note>
       )}
       {rec.bye_fill && (

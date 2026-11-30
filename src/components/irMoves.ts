@@ -48,3 +48,42 @@ export function irSwapIdempotencyKey(
 ): string {
   return `${irMoveIdempotencyKey(config, week, activatingEspnId, 'activate_ir')}:swap:${toIrEspnId}`
 }
+
+/** The week an IR move was sent for, read back from its idempotency key; null for any other
+ * key, including a paired swap's. */
+export function irMoveWeek(key: unknown): number | null {
+  if (typeof key !== 'string') return null
+  const match = /^lineup-ir:[^:]*:[^:]*:[^:]*:(\d+):[^:]+:ir$/.exec(key)
+  return match ? Number(match[1]) : null
+}
+
+interface TrackedAction {
+  kind: string
+  execution: string
+  outcome: string
+  payload: Record<string, unknown>
+}
+
+const FAILED_OUTCOMES = new Set(['rejected', 'cancelled', 'expired'])
+
+/** Why an add-only claim must not wait on this action, or null when it may. Fails closed:
+ * core holds a chained claim only until the IR move is verified, so an old or unrelated
+ * move would release the claim at once onto a full roster. */
+export function irChainProblem(action: TrackedAction, week: number): string | null {
+  const entries = Array.isArray(action.payload.optimized_swaps) ? action.payload.optimized_swaps : []
+  const isIr = action.kind === 'lineup_updates' && entries.some((e) => (e as { kind?: unknown })?.kind === 'ir')
+  if (!isIr) return 'The linked action is not an IR move.'
+  if (action.execution === 'skipped' || action.execution === 'failed' || FAILED_OUTCOMES.has(action.outcome)) {
+    return 'The IR move this claim waits for did not go through, so there is no spot for the add.'
+  }
+  const moveWeek = irMoveWeek(action.payload.idempotency_key)
+  if (moveWeek === null) return "We can't tell which week the linked IR move was for, so this claim can't wait on it."
+  if (moveWeek !== week) return `The linked IR move was for week ${moveWeek}, not week ${week}. Send a new IR move from Waivers.`
+  return null
+}
+
+/** One key per add chained to one IR move, so confirming again after a reload is answered
+ * as a duplicate instead of queueing a second held claim. */
+export function chainedClaimIdempotencyKey(afterTrackingId: string, addEspnId: string, week: number | string): string {
+  return `waiver-after:${afterTrackingId}:${addEspnId}:${Number(week)}`
+}

@@ -93,7 +93,7 @@ export const Loading: Story = {
   },
 }
 
-export const Error: Story = {
+export const ErrorState: Story = {
   beforeEach: () => mockFetch(routes([{ path: RECS, status: 503, body: { detail: 'Waiver recommendations unavailable: stale weekly_stats' } }])),
   play: async ({ canvas }) => {
     await expect(await canvas.findByText("Couldn't load waiver upgrades")).toBeVisible()

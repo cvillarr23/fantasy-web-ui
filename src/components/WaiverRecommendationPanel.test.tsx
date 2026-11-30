@@ -187,6 +187,23 @@ it('refuses an IR move for a week that is not the current one', async () => {
   expect(triggerLineupSwap).not.toHaveBeenCalled()
 })
 
+it('calls a Doubtful add doubtful, not out', () => {
+  renderPanel({ recommendations: [{ ...recommendation, free_agent: { ...recommendation.free_agent, injury_status: 'DOUBTFUL' } }] })
+  expect(screen.getByText('Doubtful for week 7.')).toBeTruthy()
+  expect(screen.queryByText(/Won't help/)).toBeNull()
+})
+
+it('says why the IR button is off when the IR player has no ESPN id', () => {
+  renderPanel({
+    recommendations: [{
+      ...recommendation, kind: 'ir_and_add', bench_player: null,
+      ir_player: { ...recommendation.bench_player!, espn_id: null, name: 'Injured Back', injury_status: 'OUT' },
+    }],
+  })
+  expect((screen.getByRole('button', { name: 'Move Injured Back to IR' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText(/No ESPN id in our crosswalk. Make this move in ESPN./)).toBeTruthy()
+})
+
 it('handles a swap with no bench player safely', () => {
   renderPanel({ recommendations: [{ ...recommendation, bench_player: null }] })
   expect(screen.getByText('Some Back')).toBeTruthy()

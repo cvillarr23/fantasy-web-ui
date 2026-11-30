@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isDepthOnly, unavailableReason, weekRange } from './waiverFormat'
+import { availability, isDepthOnly, weekRange } from './waiverFormat'
 import { depthOnlyRec, outRec, swapRec } from './fixtures'
 
 describe('weekRange', () => {
@@ -24,15 +24,18 @@ describe('isDepthOnly', () => {
   })
 })
 
-describe('unavailableReason', () => {
-  it('names an injury that keeps him out, or a bye in the viewed week', () => {
-    expect(unavailableReason(outRec.free_agent, 7)).toBe('Tavon Bell is listed Out')
-    expect(unavailableReason({ ...outRec.free_agent, injury_status: 'INJURY_RESERVE' }, 7)).toBe('Tavon Bell is listed on IR')
-    expect(unavailableReason({ ...swapRec.free_agent, bye_week: 7 }, 7)).toBe('Rory Dalton is on bye')
+describe('availability', () => {
+  it('says Out for an injury that keeps him out, or a bye in the viewed week', () => {
+    expect(availability(outRec.free_agent, 7)).toEqual({ kind: 'out', reason: 'Tavon Bell is listed Out' })
+    expect(availability({ ...outRec.free_agent, injury_status: 'INJURY_RESERVE' }, 7)?.reason).toBe('Tavon Bell is listed on IR')
+    expect(availability({ ...swapRec.free_agent, bye_week: 7 }, 7)).toEqual({ kind: 'out', reason: 'Rory Dalton is on bye' })
+  })
+  it('keeps Doubtful softer than Out', () => {
+    expect(availability({ ...swapRec.free_agent, injury_status: 'DOUBTFUL' }, 7)).toEqual({ kind: 'doubtful', reason: 'Rory Dalton is listed Doubtful' })
   })
   it('is null for a playable player, a questionable tag or an unknown week', () => {
-    expect(unavailableReason(swapRec.free_agent, 7)).toBeNull()
-    expect(unavailableReason({ ...swapRec.free_agent, injury_status: 'QUESTIONABLE' }, 7)).toBeNull()
-    expect(unavailableReason({ ...swapRec.free_agent, bye_week: 7 }, null)).toBeNull()
+    expect(availability(swapRec.free_agent, 7)).toBeNull()
+    expect(availability({ ...swapRec.free_agent, injury_status: 'QUESTIONABLE' }, 7)).toBeNull()
+    expect(availability({ ...swapRec.free_agent, bye_week: 7 }, null)).toBeNull()
   })
 })

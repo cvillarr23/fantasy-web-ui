@@ -83,9 +83,17 @@ export function WaiverIrMoveButton({ player, config, week, onQueued }: Props) {
       </Group>
     )
   }
+  if (!espnId) {
+    return (
+      <Stack gap={2} align="flex-start">
+        <Button variant="light" color="yellow" disabled>Move {player.name} to IR</Button>
+        <Text size="xs" c="dimmed">No ESPN id in our crosswalk. Make this move in ESPN.</Text>
+      </Stack>
+    )
+  }
   return (
     <>
-      <Button variant="light" color="yellow" disabled={!espnId} onClick={() => { setError(null); setConfirming(true) }}>
+      <Button variant="light" color="yellow" onClick={() => { setError(null); setConfirming(true) }}>
         Move {player.name} to IR
       </Button>
       <Modal opened={confirming} onClose={() => !mutation.isPending && setConfirming(false)} title="Confirm live ESPN IR move">
