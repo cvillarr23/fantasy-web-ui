@@ -1393,19 +1393,6 @@ a.lineup-open-spot:focus-visible {
 .move-side.outgoing h3 {
   color: var(--outgoing);
 }
-.waiver-recommendation-row {
-  display: block;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
-  margin-bottom: 12px;
-}
-.waiver-recommendation-players {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-bottom: 12px;
-}
 .activity-item {
   display: block;
   padding: 16px;
@@ -1473,38 +1460,116 @@ a.lineup-open-spot:focus-visible {
   .dashboard {
     padding: 16px 12px 32px;
   }
-  .move-sides,
-  .waiver-recommendation-players {
+  .move-sides {
     grid-template-columns: 1fr;
   }
   .dashboard h1 {
     font-size: 28px;
   }
 }
-.waiver-recommendation-list {
+.waiver-page { min-width: 0; }
+.waiver-page .trade-section { margin-top: 24px; }
+.waiver-page > .waiver-section { margin-top: 24px; min-width: 0; background: none; }
+.waiver-section h2 { margin: 0; font-size: 20px; color: var(--text-h); }
+.waiver-move-list {
   list-style: none;
   padding: 0;
-  margin: 16px 0;
+  margin: 16px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: 16px;
 }
-.waiver-recommendation-panel {
-  padding: 16px;
-  border-radius: 12px;
+.waiver-move-list.is-updating { opacity: 0.55; }
+.waiver-move-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
 }
-.secondary-panel {
-  margin-top: 24px;
+.waiver-move-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.waiver-move-kind { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text); }
+.waiver-move-card .move-side { background: var(--raised); min-width: 0; }
+.waiver-move-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.waiver-pos, .waiver-rank {
+  min-width: 28px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-h);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
 }
-.secondary-panel summary {
-  padding: 12px 0;
-  color: var(--text);
+.waiver-rank { font-weight: 600; }
+.waiver-player-stats, .free-agent-card-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  margin: 8px 0 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.waiver-player-stats dt, .free-agent-card-stats dt { color: var(--text); }
+.waiver-player-stats dd, .free-agent-card-stats dd { margin: 0; color: var(--text-h); font-size: 14px; font-weight: 700; }
+.waiver-player-stats dd.waiver-projected, .free-agent-card-stats dd.waiver-projected { color: var(--projected); }
+.waiver-gain-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
   cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 5px;
+}
+.waiver-gain-week {
+  display: grid;
+  grid-template-columns: 44px 48px minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.waiver-note {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.waiver-note strong { color: var(--text-h); }
+.waiver-note-warn { border-color: var(--warn); color: var(--warn); }
+.waiver-ir-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.waiver-ir-action { margin-left: auto; }
+.waiver-empty { margin-top: 16px; }
+.free-agent-cards { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.free-agent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--raised);
 }
 @media (max-width: 899px) {
-  .waiver-recommendation-panel {
-    padding: 12px;
-  }
-  .waiver-recommendation-row {
-    padding: 10px;
-  }
+  .waiver-move-card { padding: 14px; }
+  .waiver-ir-row { padding: 12px; }
 }
 .matchup-player-cards {
   display: none;

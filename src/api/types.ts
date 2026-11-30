@@ -608,6 +608,15 @@ export interface WaiverPlayerSummary {
   bye_week?: number | null
   /** ESPN's league-wide market signal; absent until core serves it. */
   espn?: EspnOwnership | null
+  /** Core's own player id, which opens the player popover. Never derived from espn_id: the
+   * two id spaces overlap. Absent until core serves it. */
+  core_player_id?: number | null
+  /** The ESPN+Sleeper consensus projection for the viewed week, the number the lineup
+   * optimizer uses. Absent until core serves it. */
+  projected_points?: number | null
+  /** Rank by that consensus within the player's position for the viewed week (1 = best).
+   * Absent until core serves it. */
+  consensus_pos_rank?: number | null
 }
 
 export interface WaiverLineupGain {

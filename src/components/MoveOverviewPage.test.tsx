@@ -4,10 +4,10 @@ import { MantineProvider } from '@mantine/core'
 import { Link, MemoryRouter } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '../api/queryClient'
-import { previewMove } from '../api/dashboard'
+import { getAction, previewMove } from '../api/dashboard'
 import { triggerWaiverClaim } from '../api/client'
 import { MoveOverviewPage } from './MoveOverviewPage'
-vi.mock('../api/dashboard', () => ({ previewMove: vi.fn() }))
+vi.mock('../api/dashboard', () => ({ previewMove: vi.fn(), getAction: vi.fn() }))
 vi.mock('../api/client', () => ({ triggerWaiverClaim: vi.fn() }))
 vi.mock('../hooks/useDraftConfig', () => ({
   useDraftConfig: () => ({ config: { league_id: '123', team_id: '8', season: 2026 } }),
@@ -31,6 +31,8 @@ const snapshot = {
   updated_at: '2026-10-05T12:00:00Z',
 }
 beforeEach(() => {
+  queryClient.clear()
+  vi.mocked(getAction).mockReset()
   vi.mocked(previewMove).mockReset().mockResolvedValue(snapshot)
   vi.mocked(triggerWaiverClaim)
     .mockReset()
@@ -71,6 +73,7 @@ it('refreshes before confirmation and submits an add-only claim with the display
       undefined,
       expect.any(String),
       false,
+      undefined,
     ),
   )
   expect(previewMove).toHaveBeenCalledTimes(2)
@@ -88,9 +91,61 @@ it('submits a dry run when the toggle is checked', async () => {
       undefined,
       expect.any(String),
       true,
+      undefined,
     ),
   )
   expect(await screen.findByText(/Dry run queued/)).toBeTruthy()
+})
+// The IR move a chained claim waits on, as core's activity endpoint returns it. The viewed
+// week is 5 (useSelectedWeek is mocked).
+function irAction(overrides: Record<string, unknown> = {}, key = 'lineup-ir:123:8:2026:5:9:ir') {
+  return {
+    id: 'ir-track', title: 'IR move', kind: 'lineup_updates', execution: 'queued', outcome: 'unknown',
+    created_at: '', updated_at: '', attempts: 0, unread: false, evidence: {},
+    payload: { optimized_swaps: [{ kind: 'ir', player_id: '9', slot: 'IR' }], idempotency_key: key },
+    ...overrides,
+  }
+}
+it('chains an add to the IR move that frees its spot, under a key that survives a reload', async () => {
+  vi.mocked(getAction).mockResolvedValue(irAction())
+  start('/moves/review?kind=waiver&week=5&add=1&after=ir-track')
+  expect(await screen.findByText(/Chained to IR move ir-track/)).toBeTruthy()
+  const review = await screen.findByRole('button', { name: 'Review and submit ESPN claim' })
+  await waitFor(() => expect((review as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(review)
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText(/waits for your IR move to be verified/)).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm claim' }))
+  await waitFor(() =>
+    expect(triggerWaiverClaim).toHaveBeenCalledWith(
+      expect.any(Object), expect.objectContaining({ espn_id: '1' }), undefined, 'waiver-after:ir-track:1:5', false, 'ir-track',
+    ),
+  )
+  expect(getAction).toHaveBeenCalledWith('ir-track')
+})
+it.each([
+  ['an IR move for another week', irAction({}, 'lineup-ir:123:8:2026:4:9:ir'), /was for week 4, not week 5/],
+  ['a failed IR move', irAction({ execution: 'failed' }), /did not go through/],
+  ['a rejected IR move', irAction({ outcome: 'rejected' }), /did not go through/],
+  ['an action that is not an IR move', irAction({ kind: 'waiver_actions' }), /not an IR move/],
+  ['an IR move whose week is unknown', irAction({}, 'some-other-key'), /can't tell which week/],
+])('refuses to chain a claim to %s', async (_label, action, message) => {
+  vi.mocked(getAction).mockResolvedValue(action)
+  start('/moves/review?kind=waiver&week=5&add=1&after=ir-track')
+  expect(await screen.findByText(message)).toBeTruthy()
+  expect(((await screen.findByRole('button', { name: 'Review and submit ESPN claim' })) as HTMLButtonElement).disabled).toBe(true)
+  expect(triggerWaiverClaim).not.toHaveBeenCalled()
+})
+it('keeps a chained claim disabled when the IR move cannot be read', { timeout: 10_000 }, async () => {
+  vi.mocked(getAction).mockRejectedValue(new Error('offline'))
+  start('/moves/review?kind=waiver&week=5&add=1&after=ir-track')
+  expect(await screen.findByText(/Couldn't check the IR move/, {}, { timeout: 8000 })).toBeTruthy()
+  expect(((await screen.findByRole('button', { name: 'Review and submit ESPN claim' })) as HTMLButtonElement).disabled).toBe(true)
+})
+it('refuses a drop on a claim chained to an IR move', async () => {
+  vi.mocked(getAction).mockResolvedValue(irAction())
+  start('/moves/review?kind=waiver&week=5&add=1&drop=2&after=ir-track')
+  expect(await screen.findByText(/waits for an IR move adds one player and drops nobody/)).toBeTruthy()
 })
 it('blocks a waiver for a player on another roster and offers a trade evaluation', async () => {
   vi.mocked(previewMove).mockResolvedValue({

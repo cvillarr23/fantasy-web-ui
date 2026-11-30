@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { irMoveIdempotencyKey, irMoveInstruction, irSwapCandidates, irSwapIdempotencyKey, irSwapInstructions } from './irMoves'
+import { chainedClaimIdempotencyKey, irMoveIdempotencyKey, irMoveInstruction, irMoveWeek, irSwapCandidates, irSwapIdempotencyKey, irSwapInstructions } from './irMoves'
 import type { DraftConfig, LineupPlayerLine } from '../api/types'
 
 const config = { league_id: '123', team_id: '8', season: 2026, mode: 'live' } as DraftConfig
@@ -70,5 +70,21 @@ describe('irSwapInstructions', () => {
     expect(irSwapIdempotencyKey(config, 5, '1', '2')).toBe('lineup-ir:123:8:2026:5:1:activate_ir:swap:2')
     expect(irSwapIdempotencyKey(config, 5, '1', '2')).not.toBe(lone)
     expect(irSwapIdempotencyKey(config, 5, '1', '3')).not.toBe(irSwapIdempotencyKey(config, 5, '1', '2'))
+  })
+})
+
+describe('irMoveWeek', () => {
+  it('reads the week out of a single IR move key, and nothing else', () => {
+    expect(irMoveWeek('lineup-ir:123:8:2026:7:4046:ir')).toBe(7)
+    expect(irMoveWeek('lineup-ir:123:8:2026:7:4046:activate_ir')).toBeNull()
+    expect(irMoveWeek('lineup-ir:123:8:2026:7:4046:activate_ir:swap:9')).toBeNull()
+    expect(irMoveWeek(undefined)).toBeNull()
+  })
+})
+
+describe('chainedClaimIdempotencyKey', () => {
+  it('is the same for the same add, IR move and week', () => {
+    expect(chainedClaimIdempotencyKey('ir-1', '4046', '7')).toBe(chainedClaimIdempotencyKey('ir-1', '4046', 7))
+    expect(chainedClaimIdempotencyKey('ir-1', '4046', 7)).not.toBe(chainedClaimIdempotencyKey('ir-2', '4046', 7))
   })
 })

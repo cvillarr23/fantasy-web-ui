@@ -461,8 +461,12 @@ export function triggerWaiverClaim(
   // Always sent explicitly: the worker's own default is dry-run, which is right for
   // automated triggers but not for a manager confirming their own claim.
   dryRun = false,
+  // An IR move that frees the roster spot. The gateway holds the claim until that move is
+  // verified on ESPN and cancels it if the move fails, so the roster can't overfill.
+  afterTrackingId?: string,
 ): Promise<WaiverClaimResponse> {
   if (!addPlayer.espn_id) throw new Error('Claimed player has no ESPN ID.')
+  if (afterTrackingId && dropPlayer) throw new Error('A claim chained to an IR move cannot drop a player.')
   if (!addPlayer.pro_team) throw new Error('Claimed player has no NFL team.')
   if (dropPlayer && !dropPlayer.espn_id) throw new Error('Drop player has no ESPN ID.')
   return request('/v1/trigger/waiver', {
@@ -475,6 +479,7 @@ export function triggerWaiverClaim(
       idempotency_key: idempotencyKey ?? crypto.randomUUID(),
       dry_run: dryRun,
       ...(dropPlayer ? { drop_player_id: dropPlayer.espn_id } : {}),
+      ...(afterTrackingId ? { after_tracking_id: afterTrackingId } : {}),
     }),
   })
 }

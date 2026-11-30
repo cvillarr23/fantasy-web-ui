@@ -39,11 +39,12 @@ function response(overrides: Partial<FreeAgentsResponse> = {}): FreeAgentsRespon
 beforeEach(() => queryClient.clear())
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-function renderBrowser(openRosterSlots = 0) {
+function renderBrowser(openRosterSlots: number | { onOpenPlayer: (id: string) => void } = 0) {
+  const props = typeof openRosterSlots === 'number' ? { openRosterSlots } : { openRosterSlots: 0, ...openRosterSlots }
   render(
     <MantineProvider>
       <MemoryRouter>
-        <FreeAgentBrowser config={config} week={5} openRosterSlots={openRosterSlots} />
+        <FreeAgentBrowser config={config} week={5} {...props} />
       </MemoryRouter>
     </MantineProvider>,
   )
@@ -89,10 +90,32 @@ it('re-queries from the first page when sorting or paging changes', async () => 
   await screen.findByText('1–1 of 60')
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   await waitFor(() => expect(getWaiverFreeAgents).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 25 })))
-  fireEvent.click(screen.getByText('Projection'))
+  fireEvent.click(screen.getByRole('button', { name: 'Projected' }))
   await waitFor(() => expect(getWaiverFreeAgents).toHaveBeenLastCalledWith(
     expect.objectContaining({ sort: 'projected', offset: 0 }),
   ))
+  expect(screen.getByRole('columnheader', { name: /Projected/ }).getAttribute('aria-sort')).toBe('descending')
+  expect(screen.getByRole('columnheader', { name: /VORP/ }).getAttribute('aria-sort')).toBe('none')
+})
+
+it('drops an on-screen ESPN sort when a server sort is picked', async () => {
+  vi.mocked(getWaiverFreeAgents).mockResolvedValue(response())
+  renderBrowser()
+  await screen.findByText('Some Back')
+  fireEvent.click(screen.getByRole('button', { name: 'ESPN Rk' }))
+  expect(screen.getByRole('columnheader', { name: /ESPN Rk/ }).getAttribute('aria-sort')).not.toBe('none')
+  expect(screen.getByRole('columnheader', { name: /VORP/ }).getAttribute('aria-sort')).toBe('none')
+  fireEvent.click(screen.getByRole('button', { name: 'VORP' }))
+  expect(screen.getByRole('columnheader', { name: /ESPN Rk/ }).getAttribute('aria-sort')).toBe('none')
+  expect(screen.getByRole('columnheader', { name: /VORP/ }).getAttribute('aria-sort')).toBe('descending')
+})
+
+it('opens the player popover from a name, by core player id', async () => {
+  vi.mocked(getWaiverFreeAgents).mockResolvedValue(response())
+  const onOpenPlayer = vi.fn()
+  renderBrowser({ onOpenPlayer })
+  fireEvent.click(await screen.findByRole('button', { name: 'Some Back' }))
+  expect(onOpenPlayer).toHaveBeenCalledWith('p1')
 })
 
 it('searches by name after the debounce', async () => {
@@ -153,5 +176,21 @@ it('sorts the loaded rows by a clicked ESPN column without re-querying', async (
   fireEvent.click(screen.getByRole('button', { name: /Start%/ }))
   expect(names()[0]).toContain('Low Starter')
   expect(names()[2]).toContain('Unranked')
+  expect(getWaiverFreeAgents).toHaveBeenCalledTimes(1)
+})
+
+it('names the active sort in the phone picker, including an ESPN column', async () => {
+  vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+    matches: query === '(max-width: 720px)', media: query, onchange: null,
+    addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+  }))
+  vi.mocked(getWaiverFreeAgents).mockResolvedValue(response())
+  renderBrowser()
+  await screen.findByRole('list', { name: 'Free agents' })
+  const picker = screen.getByLabelText('Sort by', { selector: 'input' }) as HTMLInputElement
+  expect(picker.value).toBe('VORP')
+  fireEvent.click(picker)
+  fireEvent.click(await screen.findByRole('option', { name: 'ESPN start %', hidden: true }))
+  await waitFor(() => expect(picker.value).toBe('ESPN start %'))
   expect(getWaiverFreeAgents).toHaveBeenCalledTimes(1)
 })

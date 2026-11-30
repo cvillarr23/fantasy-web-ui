@@ -14,7 +14,7 @@ import {
 } from '@mantine/core'
 import { LineChart } from '@mantine/charts'
 import { Link, useSearchParams } from 'react-router-dom'
-import { type MovePreview, previewMove } from '../api/dashboard'
+import { getAction, type MovePreview, previewMove } from '../api/dashboard'
 import { triggerWaiverClaim } from '../api/client'
 import { useDraftConfig } from '../hooks/useDraftConfig'
 import { useSelectedWeek } from '../hooks/useSelectedWeek'
@@ -22,6 +22,7 @@ import { WeekSelector } from './ui/WeekSelector'
 import { palette } from '../theme'
 import { ChartSkeleton, MoveSidesSkeleton, OperationProgress, SkeletonRegion } from './skeletons'
 import { ErrorAlert } from './ui/ErrorAlert'
+import { chainedClaimIdempotencyKey, irChainProblem } from './irMoves'
 import { formatNumber } from './ui/formatNumber'
 import { PageHeader } from './ui/PageHeader'
 export function MoveOverviewPage() {
@@ -31,9 +32,11 @@ export function MoveOverviewPage() {
   const kind = params.get('kind') === 'trade' ? 'trade' : 'waiver'
   const incoming = params.getAll('add')
   const outgoing = params.getAll('drop')
+  // The IR move this add waits for, when the add fills the spot that move frees.
+  const afterIrMove = kind === 'waiver' ? params.get('after') : null
   const [rest, setRest] = useState(false)
   const [confirmation, setConfirmed] = useState<{ scope: string; move: MovePreview } | null>(null)
-  const invalidWaiver = kind === 'waiver' && (incoming.length !== 1 || outgoing.length > 1)
+  const invalidWaiver = kind === 'waiver' && (incoming.length !== 1 || outgoing.length > (afterIrMove ? 0 : 1))
   const [error, setError] = useState<string | null>(null)
   const [tracking, setTracking] = useState<string | null>(null)
   const payload = {
@@ -63,10 +66,27 @@ export function MoveOverviewPage() {
         : undefined
     },
   })
-  const submissionKey = useMemo(
+  const randomKey = useMemo(
     () => crypto.randomUUID(),
     [config.league_id, config.team_id, params.toString()],
   )
+  // A claim held for an IR move skips core's add/drop dedupe, so its key must survive a reload.
+  const submissionKey = afterIrMove && incoming[0]
+    ? chainedClaimIdempotencyKey(afterIrMove, incoming[0], week)
+    : randomKey
+  const irMoveQuery = useQuery({
+    queryKey: ['activity-action', afterIrMove],
+    queryFn: () => getAction(afterIrMove!),
+    enabled: Boolean(afterIrMove),
+  })
+  const chainProblem = !afterIrMove
+    ? null
+    : irMoveQuery.error
+      ? "Couldn't check the IR move this claim waits for. Reload to try again."
+      : irMoveQuery.data
+        ? irChainProblem(irMoveQuery.data, Number(week))
+        : null
+  const chainUnchecked = Boolean(afterIrMove) && (irMoveQuery.isPending || chainProblem !== null)
   const data = query.data
   const [dryRun, setDryRun] = useState(false)
   // Another manager's player can only be acquired by trade; ESPN rejects the claim.
@@ -110,6 +130,7 @@ export function MoveOverviewPage() {
         drop ? { ...drop, net_vorp: drop.net_vorp ?? 0 } : undefined,
         submissionKey,
         dryRun,
+        afterIrMove ?? undefined,
       )
     },
     onMutate: () => setError(null),
@@ -124,7 +145,7 @@ export function MoveOverviewPage() {
     reviewMutation.mutate()
   }
   function submit() {
-    if (!confirmed || invalidWaiver) return
+    if (!confirmed || invalidWaiver || chainUnchecked) return
     submitMutation.mutate(confirmed)
   }
   return (
@@ -151,8 +172,16 @@ export function MoveOverviewPage() {
           onChange={(e) => setRest(e.currentTarget.checked)}
         />
         {invalidWaiver && (
-          <Alert color="red">Waivers support one addition and at most one drop per claim.</Alert>
+          <Alert color="red">
+            {afterIrMove
+              ? 'A claim that waits for an IR move adds one player and drops nobody.'
+              : 'Waivers support one addition and at most one drop per claim.'}
+          </Alert>
         )}
+        {afterIrMove && (
+          <Text size="sm">Chained to IR move {afterIrMove}: the claim is held until ESPN confirms it.</Text>
+        )}
+        {chainProblem && <Alert color="red">{chainProblem}</Alert>}
         {!incoming.length && (
           <Alert color="yellow">Choose a move from Waivers or the trade builder first.</Alert>
         )}
@@ -331,7 +360,7 @@ export function MoveOverviewPage() {
               <Button
                 onClick={() => void review()}
                 loading={busy}
-                disabled={invalidWaiver || blocked.length > 0}
+                disabled={invalidWaiver || blocked.length > 0 || chainUnchecked}
               >
                 Review and submit ESPN claim
               </Button>
@@ -377,6 +406,11 @@ export function MoveOverviewPage() {
                 ? 'The worker checks your roster and logs the claim without submitting it.'
                 : 'This submits a real ESPN claim against your current roster.'}
             </Text>
+            {afterIrMove && (
+              <Text size="sm">
+                This claim waits for your IR move to be verified on ESPN, and is cancelled if that move fails.
+              </Text>
+            )}
             <Checkbox
               label="Dry run (don't submit to ESPN)"
               checked={dryRun}
