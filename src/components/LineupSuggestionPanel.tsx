@@ -2,16 +2,17 @@ import { Badge, Button, Text } from '@mantine/core'
 import { PlayerCard } from './player/PlayerCard'
 import { PlayerListSkeleton } from './skeletons'
 import type { LineupPlayerLine, LineupRosterResponse } from '../api/types'
-import { buildSuggestions } from './lineupSuggestions'
+import { buildSuggestions, type Suggestion } from './lineupSuggestions'
 import { PlayerStatusBadges } from './player/PlayerStatusBadges'
 
 interface Props {
   roster: LineupRosterResponse
+  /** The suggestions still open to stage; defaults to every suggestion on the roster. */
+  suggestions?: Suggestion[]
   onApply: (starter: LineupPlayerLine, benchPlayer: LineupPlayerLine) => void
 }
 
-export function LineupSuggestionPanel({ roster, onApply }: Props) {
-  const suggestions = buildSuggestions(roster)
+export function LineupSuggestionPanel({ roster, suggestions = buildSuggestions(roster), onApply }: Props) {
 
   return (
     <section className="lineup-suggestion-panel">

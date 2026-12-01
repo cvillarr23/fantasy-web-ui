@@ -1,10 +1,13 @@
 import { useCurrentWeek } from '../hooks/useCurrentWeek'
 import { Link } from 'react-router-dom'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { DndContext, useDraggable, useDroppable, type DragEndEvent } from '@dnd-kit/core'
+import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  DndContext, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
+  type CollisionDetection, type DragEndEvent,
+} from '@dnd-kit/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, Badge, Button, Checkbox, Group, Modal, Radio, Stack, Text, Tooltip } from '@mantine/core'
-import { describeSwap, movesStillValid, planHint, swapSignature, type HintMove } from './lineupSuggestions'
+import { buildSuggestions, planHint } from './lineupSuggestions'
 import { ApiError, getCurrentWeek, triggerLineupSwap } from '../api/client'
 import { queryClient } from '../api/queryClient'
 import { lineupRosterQuery } from '../api/weekReads'
@@ -12,6 +15,11 @@ import { useToast } from '../hooks/useToast'
 import { RosterQuickActions } from './RosterQuickActions'
 import { irMoveIdempotencyKey, irMoveInstruction, irSwapCandidates, irSwapIdempotencyKey, irSwapInstructions } from './irMoves'
 import { lineupSections } from './lineupSections'
+import {
+  baselinePlacement, hintStep, lineupInstructions, replaySteps, sameSpot, slotLabel, stagedChanges,
+  startingSlots, occupantOf, type MoveTarget, type Placement, type StagedChange, type StartingSlot, type Step,
+} from './lineupModel'
+import { lineupIssues, type LineupIssue } from './lineupValidation'
 import { LineupSuggestionPanel, LineupSuggestionPanelSkeleton } from './LineupSuggestionPanel'
 import { useLivePlayers } from '../hooks/useLivePlayers'
 import { useOpenGame } from '../hooks/useOpenGame'
@@ -25,7 +33,7 @@ import { PlayerCard } from './player/PlayerCard'
 import { PlayerNameButton } from './player/PlayerNameButton'
 import { PlayerSummaryPopover } from './player/PlayerSummaryPopover'
 import { PlayerRowSkeleton, SkeletonRegion } from './skeletons'
-import type { DraftConfig, LineupPlayerLine, LineupRosterResponse, LineupSwapInstruction, LiveBlock } from '../api/types'
+import type { DraftConfig, LineupPlayerLine, LineupRosterResponse, LiveBlock } from '../api/types'
 import { ToastLine } from './ui/ToastLine'
 import { InfoTip } from './ui/InfoTip'
 import { PageHeader } from './ui/PageHeader'
@@ -33,9 +41,17 @@ import { ScoreValue } from './ui/ScoreValue'
 import { lineupGlossary } from './lineupGlossary'
 import { PlayerStatusBadges } from './player/PlayerStatusBadges'
 import { HEALTHY_STATUSES } from './player/InjuryBadge'
-import { sortBySlot } from './player/positionOrder'
+import { sortByPosition } from './player/positionOrder'
 import { EmptyState } from './ui/EmptyState'
 import { formatNumber } from './ui/formatNumber'
+
+/** What the page's summary pills count from the staged lineup. */
+export interface LineupStatus {
+  /** Errors that keep Submit off. */
+  problems: number
+  /** Suggested moves that can still be staged. */
+  suggested: number
+}
 
 interface Props {
   config: DraftConfig
@@ -45,15 +61,7 @@ interface Props {
   /** Actual points by ESPN id for a week other than the current one, from that week's matchup.
    * When set, cards show these instead of live data, which only covers the current week. */
   weekPoints?: Record<string, number | null> | null
-}
-
-interface PendingSwap {
-  id: string
-  dropPlayer: LineupPlayerLine
-  addPlayer: LineupPlayerLine
-  slot: string
-  /** Starters displaced by the add, sent after the swap; the chain is one pending item. */
-  moves: HintMove[]
+  onStatusChange?: (status: LineupStatus) => void
 }
 
 interface QueuedIrMove {
@@ -136,12 +144,24 @@ const WeekPointsContext = createContext<Record<string, number | null> | null>(nu
 const RecentNewsContext = createContext<Record<string, boolean>>({})
 const OpenPlayerContext = createContext<((playerId: string) => void) | undefined>(undefined)
 
-// The whole card is the drag handle, so controls inside it must not start a drag.
+/** How a card takes part in moving players: the player picked to move, why a player can't be
+ * moved, and what a tap or Enter on a card or a target does. */
+interface MoveControls {
+  picked: string | null
+  locks: ReadonlyMap<string, string>
+  onCard: (playerId: string) => void
+  onTarget: (target: MoveTarget) => void
+}
+const MoveContext = createContext<MoveControls>({ picked: null, locks: new Map(), onCard: () => {}, onTarget: () => {} })
+
+// The whole card is the drag handle and the tap-to-move target, so controls inside it must not
+// start a drag or pick the player.
 function NoDrag({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <span
       className={className}
       onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
       onKeyDown={(event) => { if (event.key === ' ' || event.key === 'Enter') event.stopPropagation() }}
     >
       {children}
@@ -170,7 +190,28 @@ function cardGameLine(live: LiveBlock | null | undefined, team: LineupPlayerLine
   return liveState(live) === 'none' ? undefined : <LiveGameLine live={live} team={team} />
 }
 
-function DraggablePlayerCard({ line, irAction, starter = false }: { line: LineupPlayerLine; irAction?: IrAction | null; starter?: boolean }) {
+const activateKey = (event: KeyboardEvent, action: () => void) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  action()
+}
+
+function IssueLines({ issues }: { issues: LineupIssue[] }) {
+  return issues.map((issue) => (
+    <p key={`${issue.at}:${issue.text}`} className={`lineup-issue lineup-issue-${issue.level}`}>{issue.text}</p>
+  ))
+}
+
+function DraggablePlayerCard({
+  line, irAction, starter = false, issues = [], moved = false, extra,
+}: {
+  line: LineupPlayerLine
+  irAction?: IrAction | null
+  starter?: boolean
+  issues?: LineupIssue[]
+  moved?: boolean
+  extra?: ReactNode
+}) {
   const viewedWeek = useContext(ViewedWeekContext)
   const coreId = line.core_player_id ?? ''
   const weekPoints = useContext(WeekPointsContext)
@@ -180,9 +221,12 @@ function DraggablePlayerCard({ line, irAction, starter = false }: { line: Lineup
   const actual = weekPoints ? (line.espn_id ? weekPoints[line.espn_id] ?? null : null) : actualPoints(live)
   const hasRecentNews = useContext(RecentNewsContext)[coreId]
   const open = playerOpener(line, useContext(OpenPlayerContext))
+  const { picked, locks, onCard } = useContext(MoveContext)
+  const lock = locks.get(line.player_id) ?? null
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: line.player_id,
     data: { line },
+    disabled: lock !== null,
   })
   const style = transform
     ? {
@@ -191,6 +235,7 @@ function DraggablePlayerCard({ line, irAction, starter = false }: { line: Lineup
         zIndex: isDragging ? 10 : undefined,
       }
     : undefined
+  const isPicked = picked === line.player_id
 
   return (
     <div className="lineup-player-details" data-espn-id={line.espn_id || undefined}>
@@ -198,7 +243,14 @@ function DraggablePlayerCard({ line, irAction, starter = false }: { line: Lineup
         variant="card"
         innerRef={setNodeRef}
         style={style}
-        dragHandleProps={{ ...listeners, ...attributes }}
+        className={[isPicked && 'is-picked', moved && 'is-moved', lock && 'is-locked'].filter(Boolean).join(' ')}
+        dragHandleProps={{
+          ...listeners,
+          ...attributes,
+          'aria-pressed': isPicked,
+          onClick: () => onCard(line.player_id),
+          onKeyDown: (event: KeyboardEvent) => activateKey(event, () => onCard(line.player_id)),
+        }}
         player={{
           id: line.player_id,
           name: line.name,
@@ -224,6 +276,7 @@ function DraggablePlayerCard({ line, irAction, starter = false }: { line: Lineup
                 </Badge>
               )}
             />
+            {moved && <Badge color="orange" variant="light" size="xs">Moved</Badge>}
           </NoDrag>
         }
         stats={line.net_vorp !== null ? (
@@ -233,48 +286,93 @@ function DraggablePlayerCard({ line, irAction, starter = false }: { line: Lineup
       {line.ir_suggestion && (
         <Text size="xs" c="dimmed" mt={4} mb="xs">{line.ir_suggestion.reason}</Text>
       )}
+      <IssueLines issues={issues} />
+      {extra}
       {irAction && <IrMoveAction action={irAction} />}
     </div>
   )
 }
 
+/** A bench or IR card, which is also a drop target: dropping a player on it trades their places. */
+function ReserveCard(props: Parameters<typeof DraggablePlayerCard>[0]) {
+  const target: MoveTarget = { player: props.line.player_id }
+  const { setNodeRef, isOver } = useDroppable({ id: `player:${props.line.player_id}`, data: { target } })
+  return (
+    <div
+      ref={setNodeRef}
+      className={isOver ? 'lineup-reserve-card lineup-slot-over' : 'lineup-reserve-card'}
+      data-flags={props.issues?.some((issue) => issue.level === 'error') ? 'err' : undefined}
+    >
+      <DraggablePlayerCard {...props} />
+    </div>
+  )
+}
+
+/** Where a picked player can go when the spot has nobody to tap: an empty slot, an open bench
+ * or IR spot, or a full section's heading. */
+function PlaceHere({ target, label }: { target: MoveTarget; label: string }) {
+  const { onTarget } = useContext(MoveContext)
+  return (
+    <Button size="xs" variant="light" onClick={() => onTarget(target)}>{label}</Button>
+  )
+}
+
+interface Hint {
+  benchPlayer: LineupPlayerLine
+  applicable: boolean
+}
+
 function StarterSlot({
-  line,
-  bench,
-  starters,
-  irAction,
-  onApplyHint,
+  slot, line, moved, issues, playerIssues, hint, irAction, onApplyHint,
 }: {
-  line: LineupPlayerLine
-  bench: LineupPlayerLine[]
-  starters: LineupPlayerLine[]
+  slot: StartingSlot
+  line: LineupPlayerLine | null
+  moved: boolean
+  issues: LineupIssue[]
+  playerIssues: LineupIssue[]
+  hint: Hint | null
   irAction: IrAction | null
   onApplyHint: (starter: LineupPlayerLine, benchPlayer: LineupPlayerLine) => void
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: line.player_id, data: { line } })
-  const hintedBenchPlayer = line.suggested_swap
-    ? bench.find((p) => p.player_id === line.suggested_swap!.add_player_id)
-    : undefined
+  const target: MoveTarget = { zone: 'starter', slot: slot.key }
+  const { setNodeRef, isOver } = useDroppable({ id: `slot:${slot.key}`, data: { target } })
+  const { picked } = useContext(MoveContext)
+  const flags = [
+    line && starterFlags(line),
+    [...issues, ...playerIssues].some((issue) => issue.level === 'error') && 'err',
+  ].filter(Boolean).join(' ')
+  const label = slotLabel(slot.label)
+  const className = [
+    'lineup-slot', isOver && 'lineup-slot-over', !line && 'lineup-slot-empty', moved && 'lineup-slot-staged',
+    issues.some((issue) => issue.level === 'error') && 'lineup-slot-invalid',
+  ].filter(Boolean).join(' ')
 
   return (
-    <div ref={setNodeRef} className={`lineup-slot ${isOver ? 'lineup-slot-over' : ''}`} data-flags={starterFlags(line)}>
-      <span className="lineup-slot-label">{line.slot}</span>
-      <DraggablePlayerCard line={line} irAction={irAction} starter />
-      {line.deficit_flag && (
+    <div ref={setNodeRef} className={className} data-flags={flags || undefined}>
+      <span className="lineup-slot-label">{label}</span>
+      {line ? (
+        <DraggablePlayerCard line={line} irAction={irAction} starter moved={moved} issues={playerIssues} />
+      ) : picked ? (
+        <PlaceHere target={target} label={`Move here (${label})`} />
+      ) : (
+        <span className="lineup-slot-empty-text">Empty · drag a player here</span>
+      )}
+      {line?.deficit_flag && (
         <Tooltip label="This position is a structural deficit on your roster">
           <Badge color="yellow" size="xs">thin</Badge>
         </Tooltip>
       )}
-      {hintedBenchPlayer && (
+      {issues.length > 0 && <div className="lineup-slot-issues"><IssueLines issues={issues} /></div>}
+      {line && hint && (
         <div className="lineup-hint-row" data-flags="suggested">
           <span className="lineup-hint-text">
             <span className="lineup-hint-label">Suggested move</span>{' '}
-            Start <strong>{hintedBenchPlayer.name}</strong> for {line.name}
-            {projectionComparison(hintedBenchPlayer, line) && ` · ${projectionComparison(hintedBenchPlayer, line)}`}
+            Start <strong>{hint.benchPlayer.name}</strong> for {line.name}
+            {projectionComparison(hint.benchPlayer, line) && ` · ${projectionComparison(hint.benchPlayer, line)}`}
           </span>
-          {planHint(line, hintedBenchPlayer, starters) ? (
-            <Button size="xs" variant="light" fw={700} onClick={() => onApplyHint(line, hintedBenchPlayer)}>
-              Start {hintedBenchPlayer.name}
+          {hint.applicable ? (
+            <Button size="xs" variant="light" fw={700} onClick={() => onApplyHint(line, hint.benchPlayer)}>
+              Start {hint.benchPlayer.name}
             </Button>
           ) : (
             // The add can't fill this slot (the optimizer's plan shifts other starters), so a
@@ -306,13 +404,16 @@ function projectionComparison(add: LineupPlayerLine, drop: LineupPlayerLine): st
   return a === null || b === null ? text : `${text} (${formatNumber(a - b, { signed: true })})`
 }
 
-/** Starters' projected total before and after the staged swaps; null when any projection is unknown. */
-function projectedTotals(starters: LineupPlayerLine[], swaps: PendingSwap[]): { before: number; after: number } | null {
-  const lines = [...starters, ...swaps.map((swap) => swap.addPlayer)]
-  if (lines.some((line) => line.projected_points == null)) return null
-  const before = starters.reduce((total, line) => total + (line.projected_points ?? 0), 0)
-  const after = swaps.reduce((total, swap) => total - (swap.dropPlayer.projected_points ?? 0) + (swap.addPlayer.projected_points ?? 0), before)
-  return { before, after }
+/** Starters' projected total for a placement; null when any starter's projection is unknown. */
+function projectedTotal(placement: Placement, players: Record<string, LineupPlayerLine>): number | null {
+  let total = 0
+  for (const [id, spot] of Object.entries(placement)) {
+    if (spot.zone !== 'starter') continue
+    const points = players[id]?.projected_points
+    if (points == null) return null
+    total += points
+  }
+  return total
 }
 
 function sectionTitle(label: string, filled: number, capacity: number | null): string {
@@ -332,11 +433,42 @@ function OpenIrSpot() {
   return <div className="lineup-open-spot">Open IR spot</div>
 }
 
+/** One section of reserves (bench or IR), which is itself a drop target. */
+function ReserveSection({
+  zone, title, issues, children,
+}: {
+  zone: 'bench' | 'ir'
+  title: string
+  issues: LineupIssue[]
+  children: ReactNode
+}) {
+  const target: MoveTarget = { zone }
+  const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}`, data: { target } })
+  const { picked } = useContext(MoveContext)
+  const headingId = `lineup-${zone}-heading`
+  const invalid = issues.some((issue) => issue.level === 'error')
+  return (
+    <section
+      ref={setNodeRef}
+      className={[`lineup-editor-${zone}`, isOver && 'lineup-zone-over', invalid && 'lineup-zone-invalid'].filter(Boolean).join(' ')}
+      aria-labelledby={headingId}
+      data-flags={invalid ? 'err' : undefined}
+    >
+      <Group justify="space-between" gap="xs" wrap="nowrap">
+        <h3 id={headingId}>{title}</h3>
+        {picked && <PlaceHere target={target} label={zone === 'bench' ? 'Move to bench' : 'Move to IR'} />}
+      </Group>
+      <IssueLines issues={issues} />
+      {children}
+    </section>
+  )
+}
+
 function LineupHelp() {
   return (
     <p className="muted">
-      Drag a bench player onto a starting slot to stage a swap, review the list, then submit
-      them together.
+      Drag a player onto a starting slot, another player, the bench or IR, or tap a player and
+      then where they go. Review the moves, then submit them together.
     </p>
   )
 }
@@ -380,7 +512,59 @@ function rosterPlayerIds(roster: LineupRosterResponse | null): string[] {
   return roster ? corePlayerIds([...roster.starters, ...roster.bench]) : []
 }
 
-export function LineupEditor({ config, week = '', banner, weekPoints = null }: Props) {
+// Prefer a player under the pointer over the slot or section around him, so dropping onto a
+// bench player trades places with him instead of only moving to the bench.
+const DROP_PRIORITY = ['player:', 'slot:', 'zone:']
+const collision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args)
+  if (hits.length === 0) return rectIntersection(args)
+  const rank = (id: string | number) => DROP_PRIORITY.findIndex((prefix) => String(id).startsWith(prefix))
+  return [...hits].sort((a, b) => rank(a.id) - rank(b.id))
+}
+
+const DRAFT_VERSION = 2
+
+function isTarget(value: unknown): value is MoveTarget {
+  if (!value || typeof value !== 'object') return false
+  const target = value as Record<string, unknown>
+  if (typeof target.player === 'string') return true
+  if (target.zone === 'bench' || target.zone === 'ir') return true
+  return target.zone === 'starter' && typeof target.slot === 'string'
+}
+
+/** Saved steps, or null for a draft this version can't read (including the swap list that
+ * drafts held before free moves). */
+function parseDraft(raw: unknown): Step[] | null {
+  if (!raw || typeof raw !== 'object' || (raw as { version?: unknown }).version !== DRAFT_VERSION) return null
+  const steps = (raw as { steps?: unknown }).steps
+  if (!Array.isArray(steps)) return null
+  return steps.filter((step): step is Step => Array.isArray(step) && step.length > 0
+    && step.every((move) => move && typeof move.player === 'string' && isTarget(move.to)))
+}
+
+/** The staged lineup and everything checked against it, derived fresh on every render. */
+function deriveLineup(
+  roster: LineupRosterResponse,
+  steps: Step[],
+  locks: ReadonlyMap<string, string>,
+  gameStarted: ReadonlySet<string>,
+) {
+  const slots = startingSlots(roster)
+  const baseline = baselinePlacement(roster, slots)
+  const players: Record<string, LineupPlayerLine> = {}
+  for (const line of [...roster.starters, ...roster.bench]) players[line.player_id] = line
+  const { placement } = replaySteps(baseline, steps)
+  const changes = stagedChanges(baseline, placement, players, slots)
+  const sections = lineupSections(roster)
+  const issues = lineupIssues(slots, baseline, placement, players, sections, gameStarted)
+  // A suggestion still applies while both players sit where ESPN has them and neither is locked.
+  const untouched = (id: string) => sameSpot(baseline[id], placement[id]) && !locks.has(id)
+  const suggestions = buildSuggestions(roster)
+    .filter((s) => untouched(s.starter.player_id) && untouched(s.benchPlayer.player_id))
+  return { slots, baseline, players, placement, changes, sections, issues, suggestions }
+}
+
+export function LineupEditor({ config, week = '', banner, weekPoints = null, onStatusChange }: Props) {
   const currentWeek = useCurrentWeek()
   const canSubmit = Number(week) === currentWeek
   const submissionAttempt = useRef<{ signature: string; key: string } | null>(null)
@@ -398,121 +582,155 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null }: P
   const error = rosterQuery.error ? String(rosterQuery.error) : null
   // Only identifiers survive navigation; player details come from the fresh roster.
   const draftKey = `fantasy.lineup-draft:${config.league_id}:${config.team_id}:${config.season}:${week}`
-  const [pendingSwaps, setPendingSwaps] = useState<PendingSwap[]>([])
+  const [steps, setSteps] = useState<Step[]>([])
   const [draftNotice, setDraftNotice] = useState(false)
-  // The confirmation covers the swaps on screen when it was ticked, so any change to them
-  // (see saveSwaps) clears it.
+  const [picked, setPicked] = useState<string | null>(null)
+  const [moveNotice, setMoveNotice] = useState<string | null>(null)
+  // The confirmation covers the moves on screen when it was ticked, so any change to them
+  // (see saveSteps) clears it.
   const [liveChangeConfirmed, setLiveChangeConfirmed] = useState(false)
-  const confirmed = liveChangeConfirmed && pendingSwaps.length > 0
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
 
-  function saveSwaps(swaps: PendingSwap[]) {
-    setPendingSwaps(swaps)
+  // ESPN locks a player once his game kicks off. Live data only covers the current week.
+  const gameStarted = new Set<string>()
+  if (roster && !weekPoints) {
+    for (const line of [...roster.starters, ...roster.bench]) {
+      const state = liveState(livePlayers[line.core_player_id ?? ''])
+      if (line.core_player_id && (state === 'live' || state === 'final')) gameStarted.add(line.player_id)
+    }
+  }
+  const locks = new Map<string, string>()
+  for (const id of gameStarted) {
+    const line = [...(roster?.starters ?? []), ...(roster?.bench ?? [])].find((l) => l.player_id === id)
+    locks.set(id, `${line?.name ?? 'This player'}'s game has started, so ESPN won't move them.`)
+  }
+  const lineup = roster ? deriveLineup(roster, steps, locks, gameStarted) : null
+  const errors = lineup?.issues.filter((issue) => issue.level === 'error') ?? []
+  const changeCount = lineup?.changes.length ?? 0
+  const confirmed = liveChangeConfirmed && changeCount > 0 && errors.length === 0
+
+  const problemCount = errors.length
+  const suggestedCount = lineup?.suggestions.length ?? 0
+  useEffect(() => {
+    if (lineup) onStatusChange?.({ problems: problemCount, suggested: suggestedCount })
+    // Only the counts matter to the page; the callback's identity doesn't.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(lineup), problemCount, suggestedCount])
+
+  // Escape puts a picked player back.
+  useEffect(() => {
+    if (!picked) return
+    const cancel = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') setPicked(null) }
+    window.addEventListener('keydown', cancel)
+    return () => window.removeEventListener('keydown', cancel)
+  }, [picked])
+
+  function saveSteps(next: Step[]) {
+    setSteps(next)
     setLiveChangeConfirmed(false)
     try {
-      window.sessionStorage.setItem(draftKey, JSON.stringify(swaps.map((swap) => ({
-        id: swap.id, dropId: swap.dropPlayer.player_id, dropSlot: swap.dropPlayer.slot,
-        addId: swap.addPlayer.player_id, slot: swap.slot,
-        moves: swap.moves.map((move) => ({ playerId: move.player.player_id, slot: move.slot, fromSlot: move.fromSlot })),
-      }))))
+      window.sessionStorage.setItem(draftKey, JSON.stringify({ version: DRAFT_VERSION, steps: next }))
     } catch { /* The editor still works when session storage is unavailable. */ }
   }
   const [trackingId, setTrackingId] = useState<string | null>(null)
   const { toast, showToast } = useToast()
   const submitMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (changes: StagedChange[]) => {
       const live = await getCurrentWeek(config.season)
       if (!canSubmit || live.week !== Number(week)) {
-        throw new Error('Lineup changes can only be submitted for the current week. Return to the current week and review your swaps.')
+        throw new Error('Lineup changes can only be submitted for the current week. Return to the current week and review your moves.')
       }
-      const signature = swapSignature(draftKey, pendingSwaps)
-      if (submissionAttempt.current?.signature !== signature) submissionAttempt.current = {signature, key: crypto.randomUUID()}
-      return triggerLineupSwap(
-        config.team_id,
-        // One request, in order: each swap is followed by the moves it displaces.
-        pendingSwaps.flatMap((swap): LineupSwapInstruction[] => [
-          { drop_player_id: swap.dropPlayer.espn_id, add_player_id: swap.addPlayer.espn_id, slot: swap.slot },
-          ...swap.moves.map((move): LineupSwapInstruction => ({
-            kind: 'move', player_id: move.player.espn_id, player_name: move.player.name, slot: move.slot,
-          })),
-        ]),
-        submissionAttempt.current.key,
-      )
+      const instructions = lineupInstructions(changes, lineup?.slots ?? [])
+      // A retry of the same moves reuses its idempotency key; any change gets a new one.
+      const signature = JSON.stringify([draftKey, instructions])
+      if (submissionAttempt.current?.signature !== signature) submissionAttempt.current = { signature, key: crypto.randomUUID() }
+      return triggerLineupSwap(config.team_id, instructions, submissionAttempt.current.key)
     },
   }, queryClient)
 
-  // Staged swaps live in session storage; rebuild them only against a settled roster (not
+  // Staged moves live in session storage; rebuild them only against a settled roster (not
   // another week's placeholder or a cached copy still being re-checked), because pruning
-  // writes back to storage and would otherwise drop swaps that are still valid.
+  // writes back to storage and would otherwise drop moves that are still valid.
   const rosterSettled = !rosterQuery.isPlaceholderData && !rosterQuery.isFetching
   useEffect(() => {
-    setPendingSwaps([])
+    setSteps([])
+    setPicked(null)
     const fresh = rosterQuery.data
     if (!fresh || !rosterSettled) return
     try {
-      const saved: unknown = JSON.parse(window.sessionStorage.getItem(draftKey) ?? '[]')
-      if (!Array.isArray(saved)) return
-      const restored: PendingSwap[] = []
-      for (const item of saved) {
-        if (!item || typeof item.id !== 'string') continue
-        // A chain's slot is where the add lands, so the dropped starter's own slot is saved too.
-        const dropPlayer = fresh.starters.find((p) => p.player_id === item.dropId && p.slot === (item.dropSlot ?? item.slot))
-        // IR players can't be started, so a saved swap naming one no longer applies.
-        const addPlayer = fresh.bench.find((p) => p.player_id === item.addId && p.slot !== 'IR')
-        // A chain survives only whole: if any displaced starter is gone, the plan no longer holds.
-        const savedMoves: unknown[] = Array.isArray(item.moves) ? item.moves : []
-        const moves: HintMove[] = []
-        for (const saved of savedMoves as { playerId?: unknown; slot?: unknown; fromSlot?: unknown }[]) {
-          const player = fresh.starters.find((p) => p.player_id === saved?.playerId)
-          if (player?.espn_id && typeof saved.slot === 'string') {
-            moves.push({ player, slot: saved.slot, fromSlot: typeof saved.fromSlot === 'string' ? saved.fromSlot : player.slot })
-          }
-        }
-        if (dropPlayer?.espn_id && addPlayer?.espn_id && moves.length === savedMoves.length
-          && movesStillValid(dropPlayer, addPlayer, moves)) {
-          restored.push({ id: item.id, slot: item.slot, dropPlayer, addPlayer, moves })
-        }
-      }
-      setDraftNotice(restored.length !== saved.length)
-      saveSwaps(restored)
+      const raw = window.sessionStorage.getItem(draftKey)
+      if (raw === null) return
+      const parsed: unknown = JSON.parse(raw)
+      const saved = parseDraft(parsed)
+      // An older draft (a list of swaps) can't be read back, so it counts as removed.
+      const savedCount = saved?.length ?? (Array.isArray(parsed) ? parsed.length : 0)
+      const slots = startingSlots(fresh)
+      const { applied } = replaySteps(baselinePlacement(fresh, slots), saved ?? [])
+      setDraftNotice(applied.length !== savedCount)
+      saveSteps(applied)
     } catch { /* Ignore unavailable or corrupt draft storage. */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rosterQuery.data, rosterSettled, draftKey])
 
-  function stageSwap(dropPlayer: LineupPlayerLine, addPlayer: LineupPlayerLine, slot: string, moves: HintMove[] = []) {
-    if (!dropPlayer.espn_id || !addPlayer.espn_id) {
-      showToast('error', 'One of these players has no ESPN id in our crosswalk — make this change in ESPN directly.')
-      return
+  /** Stages a step unless it would move a player who can't be moved. Putting a player back
+   * where ESPN has him is always allowed, so Undo works even after kickoff. */
+  function stage(step: Step | null) {
+    setPicked(null)
+    if (!lineup || !step?.length) return
+    const { placement, baseline, players } = lineup
+    const next = replaySteps(placement, [step]).placement
+    if (next === placement) return
+    for (const id of Object.keys(next)) {
+      const newlyMoved = !sameSpot(baseline[id], next[id]) && sameSpot(baseline[id], placement[id])
+      if (!newlyMoved) continue
+      const lock = locks.get(id)
+      if (lock) { setMoveNotice(lock); return }
+      if (!players[id]?.espn_id) {
+        setMoveNotice(`${players[id]?.name ?? 'This player'} has no ESPN id in our crosswalk. Make this change in ESPN directly.`)
+        return
+      }
     }
-    // A new plan replaces any pending one that touches the same players, mover or not.
-    const touched = new Set([dropPlayer, addPlayer, ...moves.map((move) => move.player)].map((p) => p.player_id))
-    saveSwaps([
-      ...pendingSwaps.filter((swap) =>
-        ![swap.dropPlayer, swap.addPlayer, ...swap.moves.map((move) => move.player)].some((p) => touched.has(p.player_id))),
-      { id: crypto.randomUUID(), dropPlayer, addPlayer, slot, moves },
-    ])
+    setMoveNotice(null)
+    saveSteps([...steps, step])
   }
 
   // Applies a hint as the optimizer planned it; the buttons are hidden when it can't be.
   function stageHint(starter: LineupPlayerLine, benchPlayer: LineupPlayerLine) {
-    const plan = roster ? planHint(starter, benchPlayer, roster.starters) : null
-    if (plan) stageSwap(starter, benchPlayer, plan.slot, plan.moves)
+    if (!roster || !lineup) return
+    const plan = planHint(starter, benchPlayer, roster.starters)
+    if (plan) stage(hintStep(plan, starter, benchPlayer, lineup.placement, lineup.slots))
   }
 
   function handleDragEnd(event: DragEndEvent) {
-    const draggedLine = event.active.data.current?.line as LineupPlayerLine | undefined
-    const targetLine = event.over?.data.current?.line as LineupPlayerLine | undefined
-    if (!draggedLine || !targetLine || !roster) return
-    if (draggedLine.player_id === targetLine.player_id) return
-    // Only a bench player dropped onto a starter slot is a supported swap - dragging a
-    // starter anywhere (including onto another starter) is a no-op in v1.
-    const isDraggedBench = lineupSections(roster).bench.some((p) => p.player_id === draggedLine.player_id)
-    const isTargetStarter = roster.starters.some((p) => p.player_id === targetLine.player_id)
-    if (!isDraggedBench || !isTargetStarter) return
-    stageSwap(targetLine, draggedLine, targetLine.slot)
+    const player = String(event.active.id)
+    const target = event.over?.data.current?.target as MoveTarget | undefined
+    if (!target || ('player' in target && target.player === player)) return
+    stage([{ player, to: target }])
   }
 
-  function removeSwap(id: string) {
-    saveSwaps(pendingSwaps.filter((swap) => swap.id !== id))
+  /** A tap or Enter on a card: pick the player, put him back, or move the picked one here. */
+  function onCard(playerId: string) {
+    if (picked === playerId) { setPicked(null); return }
+    if (picked) { stage([{ player: picked, to: { player: playerId } }]); return }
+    const lock = locks.get(playerId)
+    if (lock) { setMoveNotice(lock); return }
+    setMoveNotice(null)
+    setPicked(playerId)
+  }
+
+  function onTarget(target: MoveTarget) {
+    if (picked) stage([{ player: picked, to: target }])
+  }
+
+  /** Puts one player back where ESPN has him. When the player he replaced is sitting where he
+   * came from, the two trade back, so undoing a start doesn't leave the slot empty. */
+  function undoChange(change: StagedChange) {
+    if (!lineup) return
+    const { baseline, placement } = lineup
+    const spot = placement[change.playerId]
+    const replaced = Object.keys(baseline).find((id) => id !== change.playerId && sameSpot(baseline[id], spot))
+    const trade = replaced && sameSpot(placement[replaced], change.from)
+    stage([{ player: change.playerId, to: trade ? { player: replaced } : change.from }])
   }
 
   const [irTarget, setIrTarget] = useState<LineupPlayerLine | null>(null)
@@ -562,25 +780,24 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null }: P
     }
   }
 
-  async function submitSwaps() {
+  async function submitMoves() {
+    if (!lineup || errors.length > 0) return
+    const count = lineup.changes.length
     try {
-      const accepted = await submitMutation.mutateAsync()
+      const accepted = await submitMutation.mutateAsync(lineup.changes)
       submissionAttempt.current = null
       setTrackingId(accepted.tracking_id)
-      showToast(
-        'success',
-        `Queued ${pendingSwaps.length} lineup swap(s). Waiting for verification.`,
-      )
-      saveSwaps([])
+      showToast('success', `Queued ${count} lineup ${count === 1 ? 'move' : 'moves'}. Waiting for verification.`)
+      saveSteps([])
       void queryClient.invalidateQueries({ queryKey: rosterOptions.queryKey })
     } catch (err) {
-      showToast('error', `Failed to submit lineup swaps: ${String(err)}`)
+      showToast('error', `Failed to submit lineup moves: ${String(err)}`)
     }
   }
 
   if (rosterQuery.isLoading) return <LineupEditorSkeleton week={week} banner={banner} />
   // A failed background refresh keeps showing the cached roster.
-  if (!roster) return error ? <>{banner}<Alert color="red">{error}</Alert></> : null
+  if (!roster || !lineup) return error ? <>{banner}<Alert color="red">{error}</Alert></> : null
   if (roster.starters.length === 0 && roster.bench.length === 0) {
     return (
       <section className="lineup-editor" id="set-lineup">
@@ -590,6 +807,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null }: P
     )
   }
 
+  const { slots, baseline, players, placement, changes, sections, issues } = lineup
   const blocked = Boolean(roster.ir_blocking_transactions)
   const pendingActivations = blocked
     ? [...roster.starters, ...roster.bench].filter((line) => line.ir_suggestion?.action === 'activate_from_ir')
@@ -619,22 +837,37 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null }: P
 
   // While blocked, activation lives in the warning at the top of the page instead of on the
   // card, so the one move ESPN will accept is the first thing on the page and isn't doubled.
+  // A suggested IR move describes ESPN's lineup, so it only shows on a player still there.
   function cardIrActionFor(line: LineupPlayerLine): IrAction | null {
-    return pendingActivations.includes(line) ? null : irActionFor(line)
+    if (pendingActivations.includes(line) || !sameSpot(baseline[line.player_id], placement[line.player_id])) return null
+    return irActionFor(line)
   }
 
   const irMoving = irTarget?.ir_suggestion?.action === 'move_to_ir'
-  const sections = lineupSections(roster)
   // Unsynced slot counts leave capacity unknown, so the activation goes alone as before.
   const activationNeedsSwap = !irMoving && sections.benchCapacity !== null && sections.openBench === 0
   const irSwapOptions = activationNeedsSwap ? irSwapCandidates(sections.bench) : []
   const irSwapPartner = irSwapOptions.find((line) => line.player_id === irSwapPartnerId) ?? null
   const irConfirmBlocked = activationNeedsSwap && !irSwapPartner
-  const benchTitle = sectionTitle('Bench', sections.bench.length, sections.benchCapacity)
-  const irTitle = sectionTitle('IR', sections.ir.length, sections.irCapacity)
-  // A league with no IR slots has nothing to show unless ESPN still has someone there.
-  const showIr = sections.ir.length > 0 || (sections.irCapacity ?? 0) > 0
-  const totals = projectedTotals(roster.starters, pendingSwaps)
+
+  const inZone = (zone: 'bench' | 'ir') =>
+    Object.keys(placement).filter((id) => placement[id].zone === zone).map((id) => players[id]).filter(Boolean)
+  const bench = sortByPosition(inZone('bench'))
+  const ir = inZone('ir')
+  const issuesAt = (at: string) => issues.filter((issue) => issue.at === at)
+  const isMoved = (id: string) => changes.some((change) => change.playerId === id)
+  const benchTitle = sectionTitle('Bench', bench.length, sections.benchCapacity)
+  const irTitle = sectionTitle('IR', ir.length, sections.irCapacity)
+  const openBench = Math.max(0, (sections.benchCapacity ?? 0) - bench.length)
+  const openIr = Math.max(0, (sections.irCapacity ?? 0) - ir.length)
+  // A league with no IR slots has nothing to show unless someone is (or is being moved) there.
+  const showIr = ir.length > 0 || (sections.irCapacity ?? 0) > 0
+  const hints = new Map(lineup.suggestions.map((s) => [s.starter.player_id, { benchPlayer: s.benchPlayer, applicable: s.applicable }]))
+  const before = projectedTotal(baseline, players)
+  const after = projectedTotal(placement, players)
+  const pickedLine = picked ? players[picked] : null
+  const moveControls: MoveControls = { picked, locks, onCard, onTarget }
+  const problemsTitle = `${errors.length} lineup ${errors.length === 1 ? 'problem' : 'problems'}`
 
   return (
     <ViewedWeekContext.Provider value={Number(week) || currentWeek || null}>
@@ -642,13 +875,14 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null }: P
     <WeekPointsContext.Provider value={weekPoints}>
     <RecentNewsContext.Provider value={recentNews}>
     <OpenPlayerContext.Provider value={setOpenPlayerId}>
+    <MoveContext.Provider value={moveControls}>
     <section className="lineup-editor" id="set-lineup" aria-busy={loading || undefined}>
       <PageHeader title="Set your lineup" actions={<RosterQuickActions page="lineup" week={week} />} />
       {banner}
       {!canSubmit && <Alert color="yellow" mb="md">This week is for planning only. Return to the current week to submit lineup changes.</Alert>}
       {draftNotice && (
         <Alert color="yellow" mb="md">
-          Some staged swaps were removed because your roster changed. Review your lineup before
+          Some staged moves were removed because your roster changed. Review your lineup before
           submitting.
         </Alert>
       )}
@@ -680,68 +914,97 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null }: P
           roster after it's queued.
         </Text>
       )}
-      <LineupSuggestionPanel
-        roster={roster}
-        onApply={stageHint}
-      />
-      <DndContext onDragEnd={handleDragEnd}>
+      <LineupSuggestionPanel roster={roster} suggestions={lineup.suggestions} onApply={stageHint} />
+      {(pickedLine || moveNotice) && (
+        <div className={pickedLine ? 'lineup-pick-bar' : 'lineup-pick-bar lineup-pick-bar-notice'} role="status">
+          {pickedLine ? (
+            <span>Moving <strong>{pickedLine.name}</strong>. Tap a slot, a player, the bench or IR to place them. Esc cancels.</span>
+          ) : (
+            <span>{moveNotice}</span>
+          )}
+          <Button size="xs" variant="subtle" onClick={() => { setPicked(null); setMoveNotice(null) }}>
+            {pickedLine ? 'Cancel' : 'Dismiss'}
+          </Button>
+        </div>
+      )}
+      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={() => setPicked(null)} onDragEnd={handleDragEnd}>
         <div className="lineup-editor-columns">
           <div className="lineup-editor-starters">
             <h3>Starters</h3>
-            {sortBySlot(roster.starters).map((line) => (
-              <StarterSlot
-                key={line.player_id}
-                line={line}
-                bench={sections.bench}
-                starters={roster.starters}
-                irAction={cardIrActionFor(line)}
-                onApplyHint={stageHint}
-              />
-            ))}
+            {slots.map((slot) => {
+              const id = occupantOf(placement, slot.key)
+              const line = id ? players[id] : null
+              return (
+                <StarterSlot
+                  key={slot.key}
+                  slot={slot}
+                  line={line}
+                  moved={Boolean(id && isMoved(id))}
+                  issues={issuesAt(slot.key)}
+                  playerIssues={id ? issuesAt(id) : []}
+                  hint={id ? hints.get(id) ?? null : null}
+                  irAction={line ? cardIrActionFor(line) : null}
+                  onApplyHint={stageHint}
+                />
+              )
+            })}
           </div>
           <div className="lineup-editor-reserves">
-            <section className="lineup-editor-bench" aria-labelledby="lineup-bench-heading">
-              <h3 id="lineup-bench-heading">{benchTitle}</h3>
-              {sections.bench.map((line) => (
-                <DraggablePlayerCard key={line.player_id} line={line} irAction={cardIrActionFor(line)} />
+            <ReserveSection zone="bench" title={benchTitle} issues={issuesAt('bench')}>
+              {bench.map((line) => (
+                <ReserveCard
+                  key={line.player_id}
+                  line={line}
+                  moved={isMoved(line.player_id)}
+                  issues={issuesAt(line.player_id)}
+                  irAction={cardIrActionFor(line)}
+                />
               ))}
-              {Array.from({ length: sections.openBench }, (_, i) => <OpenBenchSpot key={i} week={week} />)}
-            </section>
+              {Array.from({ length: openBench }, (_, i) => <OpenBenchSpot key={i} week={week} />)}
+            </ReserveSection>
             {showIr && (
-              // IR cards are draggable like bench cards, but handleDragEnd only stages swaps
-              // from the bench, so an IR player can't be dropped into a starting slot.
-              <section className="lineup-editor-ir" aria-labelledby="lineup-ir-heading">
-                <h3 id="lineup-ir-heading">{irTitle}</h3>
-                {sections.ir.map((line) => (
-                  <DraggablePlayerCard key={line.player_id} line={line} irAction={cardIrActionFor(line)} />
+              <ReserveSection zone="ir" title={irTitle} issues={issuesAt('ir')}>
+                {ir.map((line) => (
+                  <ReserveCard
+                    key={line.player_id}
+                    line={line}
+                    moved={isMoved(line.player_id)}
+                    issues={issuesAt(line.player_id)}
+                    irAction={cardIrActionFor(line)}
+                    extra={!locks.has(line.player_id) && (
+                      <Button size="xs" variant="light" color="yellow" mb="xs" onClick={() => stage([{ player: line.player_id, to: { zone: 'bench' } }])}>
+                        Activate to bench
+                      </Button>
+                    )}
+                  />
                 ))}
-                {Array.from({ length: sections.openIr }, (_, i) => <OpenIrSpot key={i} />)}
-              </section>
+                {Array.from({ length: openIr }, (_, i) => <OpenIrSpot key={i} />)}
+              </ReserveSection>
             )}
           </div>
         </div>
       </DndContext>
 
       <Stack gap="sm" className="lineup-submit">
-        {pendingSwaps.length > 0 && (
+        {changes.length > 0 && (
           <section className="lineup-review" aria-labelledby="lineup-review-heading">
             <div className="lineup-review-head">
               <h4 id="lineup-review-heading">
-                Review before submitting · {pendingSwaps.length} {pendingSwaps.length === 1 ? 'swap' : 'swaps'}
+                Review before submitting · {changes.length} {changes.length === 1 ? 'move' : 'moves'}
               </h4>
-              {totals && (
+              {before !== null && after !== null && (
                 <Text size="sm" c="dimmed">
-                  Starters projected {formatNumber(totals.before)} → <strong>{formatNumber(totals.after)}</strong>{' '}
-                  ({formatNumber(totals.after - totals.before, { signed: true })})
+                  Starters projected {formatNumber(before)} → <strong>{formatNumber(after)}</strong>{' '}
+                  ({formatNumber(after - before, { signed: true })})
                 </Text>
               )}
             </div>
-            <Text size="sm" c="dimmed">These swaps haven't been sent to ESPN yet. Undo removes one.</Text>
+            <Text size="sm" c="dimmed">These moves haven't been sent to ESPN yet. Undo puts one player back.</Text>
             <ol className="lineup-swap-pending-list">
-              {pendingSwaps.map((swap) => (
-                <li key={swap.id}>
-                  <span>{describeSwap(swap)}</span>
-                  <Button variant="subtle" size="xs" onClick={() => removeSwap(swap.id)} aria-label={`Undo: ${describeSwap(swap)}`}>
+              {changes.map((change) => (
+                <li key={change.playerId}>
+                  <span>{change.text}</span>
+                  <Button variant="subtle" size="xs" onClick={() => undoChange(change)} aria-label={`Undo: ${change.text}`}>
                     ✕ Undo
                   </Button>
                 </li>
@@ -749,22 +1012,38 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null }: P
             </ol>
           </section>
         )}
+        {errors.length > 0 && (
+          <Alert color="red" title={problemsTitle} aria-label={problemsTitle} role="group" data-flags="err">
+            <ul className="lineup-problem-list">
+              {errors.map((issue) => <li key={`${issue.at}:${issue.text}`}>{issue.text}</li>)}
+            </ul>
+            <Group gap="xs" mt="xs">
+              <Button size="xs" variant="default" disabled={steps.length === 0} onClick={() => saveSteps(steps.slice(0, -1))}>
+                Undo last move
+              </Button>
+              <Button size="xs" variant="subtle" disabled={steps.length === 0} onClick={() => saveSteps([])}>
+                Reset lineup
+              </Button>
+            </Group>
+          </Alert>
+        )}
         {/* Not a live region: it is always on screen, so announcing it on load would be noise. */}
         <Alert color="yellow" title="This changes your real ESPN lineup" role="group">
-          Submitting queues these swaps for the browser worker to send on ESPN. It isn't a dry
+          Submitting queues these moves for the browser worker to send on ESPN. It isn't a dry
           run, and ESPN can still refuse a move, so check your roster and Activity afterwards.
         </Alert>
         <Checkbox
-          label="I've checked the swaps and I'm ready to change my live ESPN lineup"
+          label="I've checked the moves and I'm ready to change my live ESPN lineup"
           checked={confirmed}
-          disabled={pendingSwaps.length === 0 || submitMutation.isPending}
+          disabled={changes.length === 0 || errors.length > 0 || submitMutation.isPending}
           onChange={(event) => setLiveChangeConfirmed(event.currentTarget.checked)}
         />
         <Group gap="sm">
-          <Button onClick={submitSwaps} loading={submitMutation.isPending} disabled={!confirmed || !canSubmit || loading}>
+          <Button onClick={submitMoves} loading={submitMutation.isPending} disabled={!confirmed || !canSubmit || loading}>
             Submit lineup changes
           </Button>
-          {pendingSwaps.length === 0 && <Text size="sm" c="dimmed">Stage a swap to enable submitting.</Text>}
+          {changes.length === 0 && <Text size="sm" c="dimmed">Move a player to enable submitting.</Text>}
+          {changes.length > 0 && errors.length > 0 && <Text size="sm" c="dimmed">Fix the lineup problems to submit.</Text>}
           {trackingId && (
             <Button component={Link} to={`/activity/actions/${trackingId}`} variant="subtle">
               Track lineup changes
@@ -846,6 +1125,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null }: P
         />
       )}
     </section>
+    </MoveContext.Provider>
     </OpenPlayerContext.Provider>
     </RecentNewsContext.Provider>
     </WeekPointsContext.Provider>

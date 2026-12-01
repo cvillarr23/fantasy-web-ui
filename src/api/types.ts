@@ -518,10 +518,11 @@ export interface LineupSwapMove {
 }
 
 /** Moves one player into or out of an IR slot. player_id is the ESPN id. The gateway rejects
- * internal ids, and the worker addresses ESPN directly. */
+ * internal ids, and the worker addresses ESPN directly. An activation lands in any non-IR
+ * slot: BENCH, or a trigger slot name to start the player straight away. */
 export type LineupIrMove =
   | { kind: 'ir'; player_id: string; player_name?: string; slot: 'IR' }
-  | { kind: 'activate_ir'; player_id: string; player_name?: string; slot: 'BENCH' }
+  | { kind: 'activate_ir'; player_id: string; player_name?: string; slot: string }
 
 /** Moves player_id to slot and benches nobody; it follows the swap whose add displaced the
  * player. player_id is the ESPN id and slot is a trigger slot name (RB, WR, TE, FLEX). */

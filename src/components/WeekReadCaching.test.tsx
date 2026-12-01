@@ -128,10 +128,10 @@ it('lineup and waivers share one roster-deficits read for the same week', async 
   expect(getRosterDeficits).toHaveBeenCalledTimes(1)
 })
 
-it('switching weeks never prunes the other week\'s staged swaps against the wrong roster', async () => {
-  // Week 6's swap is valid only against week 6's roster.
+it('switching weeks never prunes the other week\'s staged moves against the wrong roster', async () => {
+  // Week 6's move is valid only against week 6's roster.
   const week6Key = 'fantasy.lineup-draft:123:8:2026:6'
-  const saved = JSON.stringify([{ id: 'w6', dropId: 'Six', addId: 'SixBench', slot: 'RB' }])
+  const saved = JSON.stringify({ version: 2, steps: [[{ player: 'SixBench', to: { player: 'Six' } }]] })
   sessionStorage.setItem(week6Key, saved)
   let resolveWeek6: (value: { starters: LineupPlayerLine[]; bench: LineupPlayerLine[] }) => void = () => {}
   vi.mocked(getLineupRoster).mockImplementation((_season, week) =>
@@ -149,6 +149,6 @@ it('switching weeks never prunes the other week\'s staged swaps against the wron
   // While week 6 loads, week 5's roster stays on screen as a placeholder.
   expect(sessionStorage.getItem(week6Key)).toBe(saved)
   resolveWeek6({ starters: [player('Six', 'RB')], bench: [player('SixBench', 'BE')] })
-  expect(await screen.findByText('Six → bench, SixBench → RB')).toBeTruthy()
-  expect(screen.queryByText(/Some staged swaps were removed/)).toBeNull()
+  expect(await screen.findByText('Start SixBench at RB')).toBeTruthy()
+  expect(screen.queryByText(/Some staged moves were removed/)).toBeNull()
 })

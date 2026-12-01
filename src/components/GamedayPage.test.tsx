@@ -109,14 +109,15 @@ it('says the week has no games when the scoreboard is empty', async () => {
   expect(await screen.findByText(/No matchup in week 9\. ESPN has none for this week/)).toBeTruthy()
 })
 
-it('reads the staged swaps back above Submit with the projected change', async () => {
+it('reads the staged moves back above Submit with the projected change', async () => {
   start()
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
-  const review = await screen.findByRole('region', { name: 'Review before submitting · 1 swap' })
+  const review = await screen.findByRole('region', { name: 'Review before submitting · 2 moves' })
   // The fixture has no projections, so no before/after total is guessed.
   expect(within(review).queryByText(/Starters projected/)).toBeNull()
-  expect(within(review).getByText(/Bench Sample Receiver|Sample Receiver → bench/)).toBeTruthy()
-  fireEvent.click(within(review).getByRole('button', { name: /^Undo:/ }))
+  expect(within(review).getByText('Bench Sample Receiver')).toBeTruthy()
+  // Undoing the start trades the two players back, which clears both lines.
+  fireEvent.click(within(review).getByRole('button', { name: /^Undo: Start/ }))
   expect(screen.queryByRole('region', { name: /Review before submitting/ })).toBeNull()
 })
 
@@ -169,15 +170,15 @@ it('shows our points for a past week from that week\'s matchup, not live data', 
   expect(getLivePlayers).not.toHaveBeenCalled()
 })
 
-it('keeps staged swaps when the phone switch flips to the opponent and back', async () => {
+it('keeps staged moves when the phone switch flips to the opponent and back', async () => {
   const { container } = start()
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
-  expect(await screen.findByRole('region', { name: 'Review before submitting · 1 swap' })).toBeTruthy()
+  expect(await screen.findByRole('region', { name: 'Review before submitting · 2 moves' })).toBeTruthy()
   fireEvent.click(await screen.findByText('Opponent · Waiver Wolves'))
   await waitFor(() => expect(container.querySelector('.gameday-body')?.getAttribute('data-tab')).toBe('opponent'))
   fireEvent.click(screen.getByText('Your lineup'))
   await waitFor(() => expect(container.querySelector('.gameday-body')?.getAttribute('data-tab')).toBe('lineup'))
-  expect(screen.getByRole('region', { name: 'Review before submitting · 1 swap' })).toBeTruthy()
+  expect(screen.getByRole('region', { name: 'Review before submitting · 2 moves' })).toBeTruthy()
 })
 
 it('shows a roster-deficits failure outside the collapsed panel, with Retry', async () => {

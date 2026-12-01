@@ -14,7 +14,7 @@ import { useOpenGame } from '../hooks/useOpenGame'
 import { useOpenScoringGuide } from '../hooks/useOpenScoringGuide'
 import { useRecentNews } from '../hooks/useRecentNews'
 import { ByeCrunchBanner } from './ByeCrunchBanner'
-import { LineupEditor } from './LineupEditor'
+import { LineupEditor, type LineupStatus } from './LineupEditor'
 import { LineupSummaryPills, type LineupJumpTarget } from './LineupSummaryPills'
 import { buildSuggestions } from './lineupSuggestions'
 import { injuredStarterCount, positionShortfalls, unavailableByPosition } from './lineupSummary'
@@ -118,6 +118,8 @@ function OurGameday() {
   const rosterQuery = useQuery(lineupRosterQuery(config, week), queryClient)
   const [openPlayerId, setOpenPlayerId] = useState<string | null>(null)
   const theirNews = useRecentNews(sideIds(matchup?.opponent))
+  // Counted by the editor from the staged lineup, so they follow every move.
+  const [lineupStatus, setLineupStatus] = useState<LineupStatus | null>(null)
   // Phones show one column at a time; wider screens show both and ignore this.
   const [tab, setTab] = useState<'lineup' | 'opponent'>('lineup')
 
@@ -232,8 +234,9 @@ function OurGameday() {
       <PageHeader title="Gameday" level={1} subtitle={subtitle} actions={<WeekSelector week={week} onChange={setWeek} />} />
       <div className="gameday-pills">
         <LineupSummaryPills
+          problems={lineupStatus?.problems}
           zeroStarters={rosterCount((r) => r.starters.filter((line) => line.projected_points === 0).length)}
-          suggestedMoves={rosterCount((r) => buildSuggestions(r).length)}
+          suggestedMoves={lineupStatus && roster ? lineupStatus.suggested : rosterCount((r) => buildSuggestions(r).length)}
           injuredStarters={rosterCount(injuredStarterCount)}
           shortfalls={deficits
             ? (myDeficits ? positionShortfalls(myDeficits, config.team_id) : null)
@@ -276,6 +279,7 @@ function OurGameday() {
             week={week}
             banner={validWeek && <ByeCrunchBanner config={config} week={weekValue} />}
             weekPoints={weekPoints}
+            onStatusChange={setLineupStatus}
           />
         </div>
         <aside
