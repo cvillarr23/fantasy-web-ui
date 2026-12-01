@@ -184,7 +184,7 @@ function DraggablePlayerCard({ line, irAction, starter = false }: { line: Lineup
     : undefined
 
   return (
-    <div className="lineup-player-details">
+    <div className="lineup-player-details" data-espn-id={line.espn_id || undefined}>
       <PlayerCard
         variant="card"
         innerRef={setNodeRef}

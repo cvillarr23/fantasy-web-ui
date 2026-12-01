@@ -42,7 +42,13 @@ The opponent's starters in the same slot order, with actual and projected points
 
 ### Live feed and games
 
-The **live feed** lists plays and recent news for both teams' players, newest first. Filter it with **All**, **My players**, **Opponent**, **Touchdowns** or **News**. The **games panel** has one tile per NFL game with a starter from either team, with the points each side has scored in it. A tile links to [Game details](./game-details.md).
+The **live feed** lists plays and recent news for both teams' players, newest first. Filter it with **All**, **My players**, **Opponent**, **Touchdowns** or **News**. Each row shows:
+
+- The team's initials and the player's lineup slot (for example `RB` or `BE`).
+- The points the play produced, coloured by who it helps: green when it's good for you (your player gains, or the opponent's player loses points) and red when it's good for the opponent.
+- **Show in lineup**, which scrolls to the player's card in your lineup or the opponent column and highlights it.
+
+The **games panel** has one tile per NFL game with a starter from either team, with the points each side has scored in it. A tile links to [Game details](./game-details.md).
 
 While any player in the matchup has a game in progress, the page refreshes every 30 seconds. It stops when no game is in progress or the browser tab is hidden.
 

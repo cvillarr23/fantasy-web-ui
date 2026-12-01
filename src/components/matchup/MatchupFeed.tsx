@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import type { FeedItem } from '../../api/types'
 import { emptyFeedText, FEED_FILTERS, filterFeed, type FeedFilter } from './feedFilter'
-import { FeedRow } from './FeedRow'
+import { FeedRow, type FeedContext } from './FeedRow'
 import { useFreshCursors } from './useFreshCursors'
 
 interface Props {
   items: FeedItem[]
   onOpenPlayer: (playerId: string) => void
+  /** Team chips, slots and "Show in lineup" on each row. */
+  context?: FeedContext
 }
 
 /** Plays and news for both sides' players, newest first, with filter pills. Rows that arrived
  * since the previous poll are highlighted briefly. */
-export function MatchupFeed({ items, onOpenPlayer }: Props) {
+export function MatchupFeed({ items, onOpenPlayer, context }: Props) {
   const [filter, setFilter] = useState<FeedFilter>('all')
   const fresh = useFreshCursors(items)
   const shown = filterFeed(items, filter)
@@ -29,7 +31,7 @@ export function MatchupFeed({ items, onOpenPlayer }: Props) {
         <p className="feed-empty">{emptyFeedText(filter)}</p>
       ) : (
         <ul className="feed-list">
-          {shown.map((item) => <FeedRow key={item.cursor} item={item} fresh={fresh.has(item.cursor)} onOpenPlayer={onOpenPlayer} />)}
+          {shown.map((item) => <FeedRow key={item.cursor} item={item} fresh={fresh.has(item.cursor)} onOpenPlayer={onOpenPlayer} context={context} />)}
         </ul>
       )}
       <div className="feed-legend" aria-hidden="true">

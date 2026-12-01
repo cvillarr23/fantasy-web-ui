@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { queryClient } from '../api/queryClient'
 import { SegmentedControl, Skeleton } from '@mantine/core'
 import { useLocation } from 'react-router-dom'
-import type { MatchupTeamSide } from '../api/types'
+import type { FeedItem, MatchupResponse, MatchupTeamSide } from '../api/types'
 import {
   lineupRosterQuery, matchupFeedQuery, matchupQuery, rosterDeficitsQuery, scoreboardQuery,
 } from '../api/weekReads'
@@ -29,6 +29,8 @@ import { MatchupFeed } from './matchup/MatchupFeed'
 import { MatchupSummary } from './matchup/MatchupSummary'
 import { MatchupTeamCard } from './matchup/MatchupTeamCard'
 import { latestUpdate, matchupGames, sideCounts } from './matchup/matchupLive'
+import { teamInitials } from './matchup/matchupFormat'
+import type { FeedContext } from './matchup/FeedRow'
 import { hasTeam, isBye } from './scoreboard/scoreboardFormat'
 import { corePlayerIds } from './player/corePlayerIds'
 import { gamePath } from './game/gameRoutes'
@@ -37,6 +39,16 @@ import { PlayerSummaryPopover } from './player/PlayerSummaryPopover'
 /** Core ids of one side's players, for its News badges. */
 function sideIds(side: MatchupTeamSide | undefined): string[] {
   return side ? corePlayerIds([...side.starters, ...side.bench]) : []
+}
+
+/** Lineup slot by ESPN id for both sides, so feed rows can say where a player lines up. */
+function slotsByEspnId(matchup: MatchupResponse): Record<string, string> {
+  const slots: Record<string, string> = {}
+  for (const side of [matchup.our_team, matchup.opponent]) {
+    for (const line of side.starters) if (line.espn_id) slots[line.espn_id] = line.slot
+    for (const line of side.bench) if (line.espn_id) slots[line.espn_id] = 'BE'
+  }
+  return slots
 }
 
 const FLASH_MS = 1800
@@ -147,6 +159,26 @@ export function GamedayPage() {
     // After the tab switch renders, so the rows are visible to scroll to.
     window.requestAnimationFrame(() => flash([...document.querySelectorAll(`[data-flags~="${target}"]`)]))
   }
+
+  // From a feed row to that player's card: ours in the lineup, theirs in the opponent column.
+  function showPlayer(item: FeedItem) {
+    if (!item.espn_id) return
+    const mine = item.side === 'mine'
+    setTab(mine ? 'lineup' : 'opponent')
+    window.requestAnimationFrame(() => {
+      const column = document.querySelector(mine ? '.gameday-lineup' : '.gameday-rail')
+      const card = column?.querySelector<HTMLElement>(`[data-espn-id="${CSS.escape(item.espn_id!)}"]`)
+      if (!card) return
+      const bench = card.closest('details')
+      if (bench) bench.open = true
+      flash([card])
+    })
+  }
+  const feedContext: FeedContext | undefined = matchup ? {
+    teams: { mine: teamInitials(matchup.our_team.team.name), theirs: teamInitials(matchup.opponent.team.name) },
+    slots: slotsByEspnId(matchup),
+    onShowPlayer: showPlayer,
+  } : undefined
 
   const error = query.error ? String(query.error) : null
   // A failed refresh keeps the last matchup on screen, dimmed, under an error with Retry.
@@ -265,7 +297,7 @@ export function GamedayPage() {
               {!feedQuery.error && feedQuery.isPending ? (
                 <SkeletonRegion label="Loading live feed"><Skeleton height={14} width="80%" my="sm" /><Skeleton height={14} width="60%" /></SkeletonRegion>
               ) : (
-                <MatchupFeed items={feedQuery.data?.items ?? []} onOpenPlayer={setOpenPlayerId} />
+                <MatchupFeed items={feedQuery.data?.items ?? []} onOpenPlayer={setOpenPlayerId} context={feedContext} />
               )}
             </div>
             <GamesPanel

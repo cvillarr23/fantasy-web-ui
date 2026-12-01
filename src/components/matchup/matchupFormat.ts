@@ -43,3 +43,8 @@ export function slotLabel(slot: string, position: string): string {
 export function isZeroProjection(projected: number | null | undefined): boolean {
   return projected === 0
 }
+
+/** A team's initials, as its logo fallback and feed chip show them. */
+export function teamInitials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).map((word) => word[0]).join('').slice(0, 2).toUpperCase()
+}

@@ -108,3 +108,13 @@ it('shows no badge and no error when the news read fails', async () => {
   expect(screen.queryByText('News', { selector: '.mantine-Badge-label' })).toBeNull()
   expect(screen.queryByText(/news down/)).toBeNull()
 })
+
+it('jumps from a feed row to that player in the opponent column', async () => {
+  const feed = liveFeedFixture('sunday')
+  feed.items[1] = { ...feed.items[1], espn_id: 'espn-c4' }
+  vi.mocked(getMatchupFeed).mockResolvedValue(feed)
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: "Show Rival Receiver A in the opponent's lineup" }))
+  const card = document.querySelector<HTMLElement>('.gameday-rail [data-espn-id="espn-c4"]')!
+  await waitFor(() => expect(card.dataset.flash).toBe('true'))
+})

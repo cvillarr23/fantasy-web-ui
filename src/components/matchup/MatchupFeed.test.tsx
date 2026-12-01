@@ -117,3 +117,32 @@ it('leaves tiles non-interactive while core sends no game id', () => {
   expect(screen.queryByRole('link')).toBeNull()
   expect(screen.queryByText('Game details →')).toBeNull()
 })
+
+it('colours points by who they help, so an opponent touchdown reads as bad for us', () => {
+  renderFeed()
+  expect(screen.getByText('+8.4').className).toContain('feed-delta-negative')
+  expect(screen.getByText('+1.2').className).toContain('feed-delta-positive')
+})
+
+it('labels each row with its team and lineup slot, and jumps to the player', () => {
+  const onShowPlayer = vi.fn()
+  const list = [
+    { ...items[0], espn_id: 'espn-a1' },
+    { ...items[1], espn_id: 'espn-c4' },
+    { ...items[4], espn_id: null },
+  ]
+  render(
+    <MantineProvider>
+      <MatchupFeed items={list} onOpenPlayer={vi.fn()}
+        context={{ teams: { mine: 'GG', theirs: 'WW' }, slots: { 'espn-a1': 'RB', 'espn-c4': 'WR' }, onShowPlayer }} />
+    </MantineProvider>,
+  )
+  const [ours, theirs, unknown] = screen.getAllByRole('listitem')
+  expect(within(ours).getByText('GG')).toBeTruthy()
+  expect(within(ours).getByText('RB')).toBeTruthy()
+  expect(within(theirs).getByText('WW')).toBeTruthy()
+  fireEvent.click(within(theirs).getByRole('button', { name: "Show Rival Receiver A in the opponent's lineup" }))
+  expect(onShowPlayer).toHaveBeenCalledWith(list[1])
+  // No ESPN id: no slot and nothing to jump to. The core id is never used in its place.
+  expect(within(unknown).queryByRole('button', { name: /^Show / })).toBeNull()
+})

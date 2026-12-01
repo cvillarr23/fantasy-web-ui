@@ -83,7 +83,7 @@ function PlayerRow({ line, starter, onOpenPlayer, recentNews }: LineProps) {
 function MobilePlayer({ line, starter, onOpenPlayer, recentNews }: LineProps) {
   const open = playerOpener(line, onOpenPlayer)
   return (
-    <div className={`matchup-mobile-player${open ? ' player-openable' : ''}`} onClick={openFromSurface(open)}>
+    <div className={`matchup-mobile-player${open ? ' player-openable' : ''}`} onClick={openFromSurface(open)} data-espn-id={line.espn_id ?? undefined}>
       <div>
         <Text size="xs" c="dimmed">{slotLabel(line.slot, line.position)}</Text>
         <Text fw={600}>
