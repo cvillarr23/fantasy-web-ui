@@ -95,7 +95,7 @@ export function GameDetailsPage() {
 
   return (
     <div className="dashboard">
-      <Anchor component={Link} to={`/matchup${search}`} size="sm">← Matchup</Anchor>
+      <Anchor component={Link} to={`/gameday${search}`} size="sm">← Gameday</Anchor>
       <PageHeader title={TITLE} level={1} subtitle={week ? `Week ${week}` : undefined} />
       {error && (
         <ErrorAlert my="md" onRetry={() => void query.refetch()}>

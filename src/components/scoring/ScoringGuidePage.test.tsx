@@ -79,14 +79,14 @@ describe('ScoringGuidePage', () => {
     open('/scoring?week=5')
     await breakdown()
     expect(getMatchup).toHaveBeenCalledWith(2026, 5)
-    expect(screen.getByRole('link', { name: '← Matchup' }).getAttribute('href')).toBe('/matchup?week=5')
+    expect(screen.getByRole('link', { name: '← Gameday' }).getAttribute('href')).toBe('/gameday?week=5')
   })
 
   it('follows the current week without pinning it in the back link', async () => {
     open()
     await breakdown()
     expect(getMatchup).toHaveBeenCalledWith(2026, 7)
-    expect(screen.getByRole('link', { name: '← Matchup' }).getAttribute('href')).toBe('/matchup')
+    expect(screen.getByRole('link', { name: '← Gameday' }).getAttribute('href')).toBe('/gameday')
   })
 
   it('keeps the four steps when nobody has scored yet', async () => {

@@ -186,7 +186,7 @@ it('says there is no live data on a 404, with the way back', async () => {
   open()
   expect(await screen.findByText('No live data for this game this week.')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
-  expect(screen.getByRole('link', { name: '← Matchup' }).getAttribute('href')).toBe('/matchup?week=7')
+  expect(screen.getByRole('link', { name: '← Gameday' }).getAttribute('href')).toBe('/gameday?week=7')
 })
 
 it('offers a retry when the read fails', async () => {

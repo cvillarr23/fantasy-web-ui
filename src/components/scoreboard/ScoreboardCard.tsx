@@ -121,7 +121,7 @@ export function ScoreboardFeature({ matchup, teamId, status, week }: {
             {status === 'final' ? 'Final score' : chance == null ? 'Not available' : chance.estimate ? 'Estimate from projected totals' : "ESPN's live win probability"}
           </div>
         </div>
-        <Button component={Link} to={`/matchup?week=${week}`}>Open matchup</Button>
+        <Button component={Link} to={`/gameday?week=${week}`}>Open matchup</Button>
       </div>
     </article>
   )

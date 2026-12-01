@@ -55,7 +55,7 @@ it('shows our matchup first, linked to the Matchup page', async () => {
   start()
   const yours = within(await screen.findByRole('region', { name: 'Your matchup' }))
   expect(yours.getByText('Gridiron Gang')).toBeTruthy()
-  expect(yours.getByRole('link', { name: 'Open matchup' }).getAttribute('href')).toBe('/matchup?week=7')
+  expect(yours.getByRole('link', { name: 'Open matchup' }).getAttribute('href')).toBe('/gameday?week=7')
   const league = within(screen.getByRole('region', { name: /League Matchups/ }))
   expect(league.queryByText('Gridiron Gang')).toBeNull()
   expect(league.queryByRole('link', { name: 'Open matchup' })).toBeNull()

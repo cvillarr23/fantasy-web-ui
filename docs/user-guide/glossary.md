@@ -25,6 +25,10 @@ Hover or tap the number on a waiver card for the week-by-week breakdown. A week 
 
 A pickup with a positive VORP but a starting lineup gain of **+0.0** in every scored week. He is better than the player he replaces, but he would not start for you, so your lineup score does not change. The value is cover if a starter at his position misses time.
 
+## Position shortfall
+
+A position where you **can't fill every required starting slot** with the players you roster, counting the league's lineup rules. A thin bench alone doesn't count. Gameday shows it as **Short at RB** (for example) and lists the depth in **Roster deficits**.
+
 ## Bye crunch
 
 A week where NFL byes leave you **unable to fill a starting slot**, or force a replacement-level starter into it. Waivers marks pickups that cover a bye crunch with **Covers Wk N bye**.
@@ -41,7 +45,7 @@ The consensus projection (ESPN and Sleeper combined) for the week you are viewin
 
 The fantasy points a team or player has **scored so far** in the week you are viewing. A dash means nothing has been scored yet, usually because the games have not started. It is never shown as 0.0 for a game that has not been played.
 
-On Scoreboard and Matchup, a team's **Projected** total next to it is ESPN's estimate for the whole week, not the consensus projection Waivers uses.
+On Scoreboard and Gameday, a team's **Projected** total next to it is ESPN's estimate for the whole week, not the consensus projection Waivers uses.
 
 ## Win chance
 

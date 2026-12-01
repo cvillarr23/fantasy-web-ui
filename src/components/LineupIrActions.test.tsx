@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MantineProvider } from '@mantine/core'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { LineupPage } from './LineupPage'
+import { GamedayPage } from './GamedayPage'
 import { ApiError, ApiTimeoutError, getCurrentWeek, getLineupRoster, triggerLineupSwap } from '../api/client'
 import { queryClient } from '../api/queryClient'
 import { CONFIG_STORAGE_KEY } from '../hooks/useDraftConfig'
@@ -39,9 +39,9 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); queryClient.clear() })
 
-function start(url = '/lineup?week=5') {
+function start(url = '/gameday?week=5') {
   return render(<MantineProvider><MemoryRouter initialEntries={[url]}><Routes>
-    <Route path="/lineup" element={<LineupPage />} />
+    <Route path="/gameday" element={<GamedayPage />} />
   </Routes></MemoryRouter></MantineProvider>)
 }
 async function enabledButton(name: string) {
@@ -141,7 +141,7 @@ it('sends once on a double-click of the confirmation', async () => {
 it('puts activation first while an active player blocks transactions', async () => {
   vi.mocked(getLineupRoster).mockResolvedValue({ ...roster, ir_blocking_transactions: true })
   start()
-  const alert = await screen.findByRole('alert')
+  const alert = await screen.findByRole('alert', { name: 'IR player needs activation' })
   expect(alert.textContent).toMatch(/Activate them first/)
   expect(within(alert).getByRole('button', { name: 'Activate Healed from IR' })).toBeTruthy()
   await enabledButton('Activate Healed from IR')
@@ -151,7 +151,7 @@ it('puts activation first while an active player blocks transactions', async () 
 it('keeps the ESPN fallback when blocked with no activation to offer', async () => {
   vi.mocked(getLineupRoster).mockResolvedValue({ starters: [player('Starter', 'RB')], bench: [], ir_blocking_transactions: true })
   start()
-  expect((await screen.findByRole('alert')).textContent).toMatch(/Activate the player directly in ESPN/)
+  expect((await screen.findByRole('alert', { name: 'IR player needs activation' })).textContent).toMatch(/Activate the player directly in ESPN/)
 })
 
 it('offers no IR action without an IR suggestion', async () => {
@@ -164,7 +164,7 @@ it('offers no IR action without an IR suggestion', async () => {
 })
 
 it('disables IR actions for a planning week', async () => {
-  start('/lineup?week=7')
+  start('/gameday?week=7')
   const button = await screen.findByRole('button', { name: 'Move Hurt to IR' }) as HTMLButtonElement
   await waitFor(() => expect(getCurrentWeek).toHaveBeenCalled())
   expect(button.disabled).toBe(true)

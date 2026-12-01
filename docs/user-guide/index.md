@@ -14,9 +14,8 @@ Set your league and team in [Settings](./settings.md) first. Every other page as
 
 | Group | Page | Use it to… |
 |---|---|---|
-| Your team | [Lineup](./lineup.md) | Swap starters and bench, move players to or from IR |
-| | [Matchup](./matchup.md) | Compare your starters with this week's opponent |
-| | [Game details](./game-details.md) (linked from Matchup) | See the fantasy points each side got from one NFL game |
+| Your team | [Gameday](./gameday.md) | Set your lineup beside this week's opponent, stage swaps and IR moves, follow the score |
+| | [Game details](./game-details.md) (linked from Gameday) | See the fantasy points each side got from one NFL game |
 | | [Waivers](./waivers.md) | See ranked pickups and open a move review |
 | | [Trades](./trades.md) | Evaluate a trade and approve outgoing proposals |
 | | [Inbox](./inbox.md) | Triage and answer incoming trade offers |

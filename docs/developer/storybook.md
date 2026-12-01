@@ -41,7 +41,7 @@ export const FirstPage: Story = {
 }
 ```
 
-Every story renders inside `MantineProvider` with the app theme, the app's `QueryClientProvider` and a `MemoryRouter`. Set `parameters.route` to start at a URL such as `/lineup?week=6`.
+Every story renders inside `MantineProvider` with the app theme, the app's `QueryClientProvider` and a `MemoryRouter`. Set `parameters.route` to start at a URL such as `/gameday?week=6`.
 
 ## How do I mock API data?
 

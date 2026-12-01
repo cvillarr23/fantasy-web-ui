@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { MantineProvider } from '@mantine/core'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { LineupPage } from './LineupPage'
+import { GamedayPage } from './GamedayPage'
 import { getCurrentWeek, getLineupRoster } from '../api/client'
 import { queryClient } from '../api/queryClient'
 import { CONFIG_STORAGE_KEY } from '../hooks/useDraftConfig'
@@ -38,8 +38,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); queryClient.clear() })
 
 function start() {
-  return render(<MantineProvider><MemoryRouter initialEntries={['/lineup?week=5']}><Routes>
-    <Route path="/lineup" element={<LineupPage />} />
+  return render(<MantineProvider><MemoryRouter initialEntries={['/gameday?week=5']}><Routes>
+    <Route path="/gameday" element={<GamedayPage />} />
   </Routes></MemoryRouter></MantineProvider>)
 }
 const section = (name: string) => screen.getByRole('region', { name })
