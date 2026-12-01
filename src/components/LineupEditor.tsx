@@ -5,10 +5,11 @@ import {
   DndContext, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
   type CollisionDetection, type DragEndEvent,
 } from '@dnd-kit/core'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { Alert, Badge, Button, Checkbox, Group, Modal, Radio, Stack, Text, Tooltip } from '@mantine/core'
 import { buildSuggestions, planHint } from './lineupSuggestions'
 import { ApiError, getCurrentWeek, triggerLineupSwap } from '../api/client'
+import { getAction, type ActivityAction } from '../api/dashboard'
 import { queryClient } from '../api/queryClient'
 import { lineupRosterQuery } from '../api/weekReads'
 import { useToast } from '../hooks/useToast'
@@ -20,6 +21,10 @@ import {
   startingSlots, occupantOf, type MoveIntent, type MoveTarget, type Placement, type Spot, type StagedChange, type StartingSlot, type Step,
 } from './lineupModel'
 import { lineupIssues, type LineupIssue } from './lineupValidation'
+import {
+  batchStatus, isActive, loadBatches, pollInterval, saveBatches, submittedKey, type SubmittedBatch,
+} from './submittedMoves'
+import { SubmittedMovesCard } from './SubmittedMovesCard'
 import { LineupSuggestionPanel, LineupSuggestionPanelSkeleton } from './LineupSuggestionPanel'
 import { useLivePlayers } from '../hooks/useLivePlayers'
 import { useOpenGame } from '../hooks/useOpenGame'
@@ -51,6 +56,8 @@ export interface LineupStatus {
   problems: number
   /** Suggested moves that can still be staged. */
   suggested: number
+  /** Submitted moves still waiting on ESPN. */
+  pending: number
 }
 
 interface Props {
@@ -149,10 +156,12 @@ const OpenPlayerContext = createContext<((playerId: string) => void) | undefined
 interface MoveControls {
   picked: string | null
   locks: ReadonlyMap<string, string>
+  /** The submitted move each waiting player is locked by, in plain words. */
+  pending: ReadonlyMap<string, string>
   onCard: (playerId: string) => void
   onTarget: (target: MoveTarget) => void
 }
-const MoveContext = createContext<MoveControls>({ picked: null, locks: new Map(), onCard: () => {}, onTarget: () => {} })
+const MoveContext = createContext<MoveControls>({ picked: null, locks: new Map(), pending: new Map(), onCard: () => {}, onTarget: () => {} })
 
 // The whole card is the drag handle and the tap-to-move target, so controls inside it must not
 // start a drag or pick the player.
@@ -221,8 +230,9 @@ function DraggablePlayerCard({
   const actual = weekPoints ? (line.espn_id ? weekPoints[line.espn_id] ?? null : null) : actualPoints(live)
   const hasRecentNews = useContext(RecentNewsContext)[coreId]
   const open = playerOpener(line, useContext(OpenPlayerContext))
-  const { picked, locks, onCard } = useContext(MoveContext)
+  const { picked, locks, pending, onCard } = useContext(MoveContext)
   const lock = locks.get(line.player_id) ?? null
+  const pendingMove = pending.get(line.player_id) ?? null
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: line.player_id,
     data: { line },
@@ -238,7 +248,7 @@ function DraggablePlayerCard({
   const isPicked = picked === line.player_id
 
   return (
-    <div className="lineup-player-details" data-espn-id={line.espn_id || undefined}>
+    <div className="lineup-player-details" data-espn-id={line.espn_id || undefined} data-flags={pendingMove ? 'pending' : undefined}>
       <PlayerCard
         variant="card"
         innerRef={setNodeRef}
@@ -277,6 +287,7 @@ function DraggablePlayerCard({
               )}
             />
             {moved && <Badge color="orange" variant="light" size="xs">Moved</Badge>}
+            {pendingMove && <Badge color="gray" variant="light" size="xs">Pending</Badge>}
           </NoDrag>
         }
         stats={line.net_vorp !== null ? (
@@ -286,8 +297,13 @@ function DraggablePlayerCard({
       {line.ir_suggestion && (
         <Text size="xs" c="dimmed" mt={4} mb="xs">{line.ir_suggestion.reason}</Text>
       )}
+      {pendingMove && (
+        <p className="lineup-issue lineup-issue-info">
+          Pending: waiting on ESPN to confirm “{pendingMove}”. {line.name} is locked until then.
+        </p>
+      )}
       <IssueLines issues={issues} />
-      {extra}
+      {!pendingMove && extra}
       {irAction && <IrMoveAction action={irAction} />}
     </div>
   )
@@ -593,6 +609,45 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   const [liveChangeConfirmed, setLiveChangeConfirmed] = useState(false)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
 
+  // Each Submit, tracked through Activity until ESPN answers. Kept per week in this browser.
+  const batchKey = submittedKey(config.league_id, config.team_id, config.season, week)
+  const [batchStore, setBatchStore] = useState(() => ({ key: batchKey, batches: loadBatches(batchKey) }))
+  const batches = batchStore.key === batchKey ? batchStore.batches : loadBatches(batchKey)
+  function saveBatchList(next: SubmittedBatch[]) {
+    saveBatches(batchKey, next)
+    setBatchStore({ key: batchKey, batches: next })
+  }
+  const actionQueries = useQueries({
+    queries: batches.map((batch) => ({
+      queryKey: ['lineup-submitted', batch.trackingId],
+      // Activity may not have recorded a just-queued move yet, so a 404 still reads as queued.
+      queryFn: async () => {
+        try {
+          return await getAction(batch.trackingId)
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 404) return null
+          throw err
+        }
+      },
+      refetchInterval: (query: { state: { data?: ActivityAction | null } }) => pollInterval(query.state.data),
+    })),
+  }, queryClient)
+  const entries = batches.map((batch, i) => ({ batch, status: batchStatus(actionQueries[i]?.data) }))
+  // The roster refreshes once per verified submit, so the lineup shows ESPN's new slots.
+  const refreshedFor = useRef(new Set<string>())
+  const doneIds = entries.filter((e) => e.status.state === 'done').map((e) => e.batch.trackingId).join(',')
+  useEffect(() => {
+    const fresh = doneIds.split(',').filter((id) => id && !refreshedFor.current.has(id))
+    if (fresh.length === 0) return
+    fresh.forEach((id) => refreshedFor.current.add(id))
+    void queryClient.invalidateQueries({ queryKey: rosterOptions.queryKey })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doneIds])
+  const pending = new Map<string, string>()
+  for (const { batch, status } of entries) {
+    if (isActive(status)) for (const move of batch.moves) pending.set(move.player, move.line)
+  }
+
   // ESPN locks a player once his game kicks off. Live data only covers the current week.
   const gameStarted = new Set<string>()
   if (roster && !weekPoints) {
@@ -602,9 +657,11 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
     }
   }
   const locks = new Map<string, string>()
-  for (const id of gameStarted) {
-    const line = [...(roster?.starters ?? []), ...(roster?.bench ?? [])].find((l) => l.player_id === id)
-    locks.set(id, `${line?.name ?? 'This player'}'s game has started, so ESPN won't move them.`)
+  const nameOf = (id: string) =>
+    [...(roster?.starters ?? []), ...(roster?.bench ?? [])].find((l) => l.player_id === id)?.name ?? 'This player'
+  for (const id of gameStarted) locks.set(id, `${nameOf(id)}'s game has started, so ESPN won't move them.`)
+  for (const id of pending.keys()) {
+    locks.set(id, `${nameOf(id)} is waiting on ESPN for your last submitted move. Try again once it's done.`)
   }
   const lineup = roster ? deriveLineup(roster, steps, locks, gameStarted) : null
   const errors = lineup?.issues.filter((issue) => issue.level === 'error') ?? []
@@ -613,11 +670,12 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
 
   const problemCount = errors.length
   const suggestedCount = lineup?.suggestions.length ?? 0
+  const pendingCount = pending.size
   useEffect(() => {
-    if (lineup) onStatusChange?.({ problems: problemCount, suggested: suggestedCount })
+    if (lineup) onStatusChange?.({ problems: problemCount, suggested: suggestedCount, pending: pendingCount })
     // Only the counts matter to the page; the callback's identity doesn't.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(lineup), problemCount, suggestedCount])
+  }, [Boolean(lineup), problemCount, suggestedCount, pendingCount])
 
   // Escape puts a picked player back.
   useEffect(() => {
@@ -635,7 +693,6 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
       window.sessionStorage.setItem(draftKey, JSON.stringify({ version: DRAFT_VERSION, steps: next }))
     } catch { /* The editor still works when session storage is unavailable. */ }
   }
-  const [trackingId, setTrackingId] = useState<string | null>(null)
   const { toast, showToast } = useToast()
   const submitMutation = useMutation({
     mutationFn: async (changes: StagedChange[]) => {
@@ -736,6 +793,26 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
 
   /** Puts one player back where ESPN has him. When the player he replaced is sitting where he
    * came from, the two trade back, so undoing a start doesn't leave the slot empty. */
+  /** Puts a refused submit's moves back in the editor, to be checked and submitted again.
+   * Moves ESPN has since made, or that no longer apply, are left out. */
+  function retryBatch(batch: SubmittedBatch) {
+    saveBatchList(batches.filter((b) => b.trackingId !== batch.trackingId))
+    if (!lineup) return
+    const step: Step = []
+    let current = lineup.placement
+    for (const move of batch.moves) {
+      const next = applyMove(current, move.player, move.to)
+      if (!next) continue
+      step.push({ player: move.player, to: move.to })
+      current = next
+    }
+    if (step.length === 0) {
+      setMoveNotice('Those moves are already in your lineup, so there is nothing to retry.')
+      return
+    }
+    stage(step)
+  }
+
   function undoChange(change: StagedChange) {
     if (!lineup) return
     const { baseline, placement } = lineup
@@ -799,7 +876,15 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
     try {
       const accepted = await submitMutation.mutateAsync(lineup.changes)
       submissionAttempt.current = null
-      setTrackingId(accepted.tracking_id)
+      // A duplicate answers with the tracking id already on the card, so it isn't listed twice.
+      if (!batches.some((batch) => batch.trackingId === accepted.tracking_id)) {
+        saveBatchList([{
+          trackingId: accepted.tracking_id,
+          lines: lineup.changes.map((change) => change.text),
+          moves: lineup.changes.map((change) => ({ player: change.playerId, to: change.to, line: change.text })),
+          submittedAt: new Date().toISOString(),
+        }, ...batches])
+      }
       showToast('success', `Queued ${count} lineup ${count === 1 ? 'move' : 'moves'}. Waiting for verification.`)
       // Moves staged while the submit was in flight stay staged.
       saveSteps(stepsRef.current.filter((step) => !sent.includes(step)))
@@ -884,7 +969,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   const before = projectedTotal(baseline, players)
   const after = projectedTotal(placement, players)
   const pickedLine = picked ? players[picked] : null
-  const moveControls: MoveControls = { picked, locks, onCard, onTarget }
+  const moveControls: MoveControls = { picked, locks, pending, onCard, onTarget }
   const problemsTitle = `${errors.length} lineup ${errors.length === 1 ? 'problem' : 'problems'}`
 
   return (
@@ -925,6 +1010,11 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
           )}
         </Alert>
       )}
+      <SubmittedMovesCard
+        entries={entries}
+        onRetry={retryBatch}
+        onDismiss={(batch) => saveBatchList(batches.filter((b) => b.trackingId !== batch.trackingId))}
+      />
       <LineupHelp />
       {[...roster.starters, ...roster.bench].some((line) => line.ir_suggestion) && (
         <Text size="sm" c="dimmed" mb="md">
@@ -1062,11 +1152,6 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
           </Button>
           {changes.length === 0 && <Text size="sm" c="dimmed">Move a player to enable submitting.</Text>}
           {changes.length > 0 && errors.length > 0 && <Text size="sm" c="dimmed">Fix the lineup problems to submit.</Text>}
-          {trackingId && (
-            <Button component={Link} to={`/activity/actions/${trackingId}`} variant="subtle">
-              Track lineup changes
-            </Button>
-          )}
         </Group>
       </Stack>
       <ToastLine toast={toast} />
