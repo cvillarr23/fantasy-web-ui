@@ -42,6 +42,9 @@ interface Props {
   week?: number | string
   /** Shown under the heading, such as the bye-week crunch alert. */
   banner?: ReactNode
+  /** Actual points by ESPN id for a week other than the current one, from that week's matchup.
+   * When set, cards show these instead of live data, which only covers the current week. */
+  weekPoints?: Record<string, number | null> | null
 }
 
 interface PendingSwap {
@@ -128,6 +131,8 @@ function IrMoveAction({ action }: { action: IrAction }) {
 const ViewedWeekContext = createContext<number | null>(null)
 // Both keyed by core player id.
 const LivePlayersContext = createContext<Record<string, LiveBlock | null>>({})
+// Set for a week other than the current one: actual points by ESPN id from that week's matchup.
+const WeekPointsContext = createContext<Record<string, number | null> | null>(null)
 const RecentNewsContext = createContext<Record<string, boolean>>({})
 const OpenPlayerContext = createContext<((playerId: string) => void) | undefined>(undefined)
 
@@ -150,10 +155,10 @@ function actualPoints(live: LiveBlock | null | undefined): number | null {
   return state === 'live' || state === 'final' ? live?.live_points ?? null : null
 }
 
-function CardPoints({ line, live, starter }: { line: LineupPlayerLine; live: LiveBlock | null | undefined; starter: boolean }) {
+function CardPoints({ line, actual, starter }: { line: LineupPlayerLine; actual: number | null; starter: boolean }) {
   return (
     <span className="score-pair">
-      <ScoreValue value={actualPoints(live)} />
+      <ScoreValue value={actual} />
       {/* A starter projected 0.0 is usually out; the red number replaces a separate badge. */}
       <ScoreValue value={line.projected_points} projected flagZero={starter} />
     </span>
@@ -168,7 +173,11 @@ function cardGameLine(live: LiveBlock | null | undefined, team: LineupPlayerLine
 function DraggablePlayerCard({ line, irAction, starter = false }: { line: LineupPlayerLine; irAction?: IrAction | null; starter?: boolean }) {
   const viewedWeek = useContext(ViewedWeekContext)
   const coreId = line.core_player_id ?? ''
-  const live = useContext(LivePlayersContext)[coreId]
+  const weekPoints = useContext(WeekPointsContext)
+  const liveNow = useContext(LivePlayersContext)[coreId]
+  // Live data is this week's; another week's points come from its matchup, matched by ESPN id.
+  const live = weekPoints ? undefined : liveNow
+  const actual = weekPoints ? (line.espn_id ? weekPoints[line.espn_id] ?? null : null) : actualPoints(live)
   const hasRecentNews = useContext(RecentNewsContext)[coreId]
   const open = playerOpener(line, useContext(OpenPlayerContext))
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -201,7 +210,7 @@ function DraggablePlayerCard({ line, irAction, starter = false }: { line: Lineup
         }}
         meta={cardGameLine(live, line.pro_team)}
         nameContent={open && <NoDrag><PlayerNameButton name={line.name} onOpen={open} /></NoDrag>}
-        after={<CardPoints line={line} live={live} starter={starter} />}
+        after={<CardPoints line={line} actual={actual} starter={starter} />}
         badges={
           <NoDrag className="player-card-badges">
             <LiveBadge live={live} />
@@ -371,7 +380,7 @@ function rosterPlayerIds(roster: LineupRosterResponse | null): string[] {
   return roster ? corePlayerIds([...roster.starters, ...roster.bench]) : []
 }
 
-export function LineupEditor({ config, week = '', banner }: Props) {
+export function LineupEditor({ config, week = '', banner, weekPoints = null }: Props) {
   const currentWeek = useCurrentWeek()
   const canSubmit = Number(week) === currentWeek
   const submissionAttempt = useRef<{ signature: string; key: string } | null>(null)
@@ -380,7 +389,8 @@ export function LineupEditor({ config, week = '', banner }: Props) {
   const roster = rosterQuery.data ?? null
   // Also true during background refreshes of a cached roster, so submits wait for them.
   const loading = rosterQuery.isFetching
-  const livePlayers = useLivePlayers(rosterPlayerIds(roster))
+  // No live reads for another week: its points come from weekPoints.
+  const livePlayers = useLivePlayers(weekPoints ? [] : rosterPlayerIds(roster))
   const recentNews = useRecentNews(rosterPlayerIds(roster))
   const [openPlayerId, setOpenPlayerId] = useState<string | null>(null)
   const openGame = useOpenGame()
@@ -629,6 +639,7 @@ export function LineupEditor({ config, week = '', banner }: Props) {
   return (
     <ViewedWeekContext.Provider value={Number(week) || currentWeek || null}>
     <LivePlayersContext.Provider value={livePlayers}>
+    <WeekPointsContext.Provider value={weekPoints}>
     <RecentNewsContext.Provider value={recentNews}>
     <OpenPlayerContext.Provider value={setOpenPlayerId}>
     <section className="lineup-editor" id="set-lineup" aria-busy={loading || undefined}>
@@ -837,6 +848,7 @@ export function LineupEditor({ config, week = '', banner }: Props) {
     </section>
     </OpenPlayerContext.Provider>
     </RecentNewsContext.Provider>
+    </WeekPointsContext.Provider>
     </LivePlayersContext.Provider>
     </ViewedWeekContext.Provider>
   )

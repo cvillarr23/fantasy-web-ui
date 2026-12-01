@@ -14,13 +14,16 @@ it.each([
   ['/lineup?week=5#deficits', '/gameday?week=5#deficits'],
   ['/matchup?week=7', '/gameday?week=7'],
   ['/matchup', '/gameday'],
+  ['/matchup/game/evt-1?week=7', '/gameday/game/evt-1?week=7'],
 ])('sends %s to %s', (from, to) => {
   render(
     <MemoryRouter initialEntries={[from]}>
       <Routes>
         <Route path="/lineup" element={<RedirectKeepingLocation to="/gameday" />} />
         <Route path="/matchup" element={<RedirectKeepingLocation to="/gameday" />} />
+        <Route path="/matchup/game/:eventId" element={<RedirectKeepingLocation to="/gameday/game/:eventId" />} />
         <Route path="/gameday" element={<Where />} />
+        <Route path="/gameday/game/:eventId" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   )

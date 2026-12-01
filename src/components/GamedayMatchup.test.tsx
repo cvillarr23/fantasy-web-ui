@@ -53,14 +53,14 @@ async function openPopover() {
 it('links a game tile to its details for the selected week', async () => {
   open()
   fireEvent.click(await screen.findByRole('link', { name: /Game details →/ }))
-  expect(location()).toBe('/matchup/game/evt-1?week=7')
+  expect(location()).toBe('/gameday/game/evt-1?week=7')
 })
 
 // The popover's game is the one core is polling now, whatever week the page shows.
 it('opens the popover\'s game in the current week', async () => {
   await openPopover()
   fireEvent.click(await screen.findByRole('button', { name: 'Open game details →' }))
-  expect(location()).toBe(`/matchup/game/${playerSummaryLive.live!.event_id}`)
+  expect(location()).toBe(`/gameday/game/${playerSummaryLive.live!.event_id}`)
 })
 
 /** An opponent's table row and phone card; both are in the DOM, and CSS shows one of them.

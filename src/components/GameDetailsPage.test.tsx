@@ -31,11 +31,11 @@ function Location() {
   return <output data-testid="location">{pathname + search}</output>
 }
 
-function open(route = '/matchup/game/evt-1?week=7') {
+function open(route = '/gameday/game/evt-1?week=7') {
   return renderForTest(
     <>
       <Routes>
-        <Route path="matchup/game/:eventId" element={<GameDetailsPage />} />
+        <Route path="gameday/game/:eventId" element={<GameDetailsPage />} />
         <Route path="*" element={null} />
       </Routes>
       <Location />
@@ -54,7 +54,7 @@ it('asks for this game in the selected week', async () => {
 })
 
 it('follows the current week when the URL has none', async () => {
-  open('/matchup/game/evt-1')
+  open('/gameday/game/evt-1')
   await split()
   expect(getMatchupGame).toHaveBeenCalledWith('evt-1', 2026, 7)
 })
@@ -148,7 +148,7 @@ it('goes to the popover\'s game, closing the popover', async () => {
   fireEvent.click(await rowToggle('Sample Runner A'))
   fireEvent.click(screen.getByRole('button', { name: 'Player card' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Open game details →' }))
-  expect(screen.getByTestId('location').textContent).toBe(`/matchup/game/${playerSummaryLive.live!.event_id}`)
+  expect(screen.getByTestId('location').textContent).toBe(`/gameday/game/${playerSummaryLive.live!.event_id}`)
   await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 

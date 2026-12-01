@@ -20,10 +20,10 @@ function mockScenario(scenario: GameScenario) {
 
 const meta = {
   title: 'Pages/Game details', component: GameDetailsPage,
-  parameters: { route: '/matchup/game/evt-1?week=7', layout: 'fullscreen' },
+  parameters: { route: '/gameday/game/evt-1?week=7', layout: 'fullscreen' },
   decorators: [Story => (
     <DraftConfigContext.Provider value={{ config: matchupConfig, loading: false, saveConfig: fn(), setConfig: fn() }}>
-      <Routes><Route path="matchup/game/:eventId" element={<Story />} /></Routes>
+      <Routes><Route path="gameday/game/:eventId" element={<Story />} /></Routes>
     </DraftConfigContext.Provider>
   )],
   beforeEach: () => mockScenario('live'),

@@ -51,6 +51,6 @@ it('pauses polling while the tab is hidden', () => {
 })
 
 it('builds a game page path that keeps the selected week', () => {
-  expect(gamePath('401')).toBe('/matchup/game/401')
-  expect(gamePath('401', '?week=7')).toBe('/matchup/game/401?week=7')
+  expect(gamePath('401')).toBe('/gameday/game/401')
+  expect(gamePath('401', '?week=7')).toBe('/gameday/game/401?week=7')
 })

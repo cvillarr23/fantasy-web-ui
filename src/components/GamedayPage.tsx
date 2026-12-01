@@ -8,6 +8,7 @@ import {
   lineupRosterQuery, matchupFeedQuery, matchupQuery, rosterDeficitsQuery, scoreboardQuery,
 } from '../api/weekReads'
 import { useSelectedWeek } from '../hooks/useSelectedWeek'
+import { useCurrentWeek } from '../hooks/useCurrentWeek'
 import { useDraftConfig } from '../hooks/useDraftConfig'
 import { useOpenGame } from '../hooks/useOpenGame'
 import { useOpenScoringGuide } from '../hooks/useOpenScoringGuide'
@@ -29,7 +30,7 @@ import { MatchupFeed } from './matchup/MatchupFeed'
 import { MatchupSummary } from './matchup/MatchupSummary'
 import { MatchupTeamCard } from './matchup/MatchupTeamCard'
 import { latestUpdate, matchupGames, sideCounts } from './matchup/matchupLive'
-import { teamInitials } from './matchup/matchupFormat'
+import { knownScore, teamInitials } from './matchup/matchupFormat'
 import type { FeedContext } from './matchup/FeedRow'
 import { hasTeam, isBye } from './scoreboard/scoreboardFormat'
 import { corePlayerIds } from './player/corePlayerIds'
@@ -41,14 +42,24 @@ function sideIds(side: MatchupTeamSide | undefined): string[] {
   return side ? corePlayerIds([...side.starters, ...side.bench]) : []
 }
 
-/** Lineup slot by ESPN id for both sides, so feed rows can say where a player lines up. */
+/** Lineup slot (QB, FLEX, BE, IR, ...) by ESPN id for both sides, so feed rows can say where a
+ * player lines up. */
 function slotsByEspnId(matchup: MatchupResponse): Record<string, string> {
   const slots: Record<string, string> = {}
   for (const side of [matchup.our_team, matchup.opponent]) {
     for (const line of side.starters) if (line.espn_id) slots[line.espn_id] = line.slot
-    for (const line of side.bench) if (line.espn_id) slots[line.espn_id] = 'BE'
+    for (const line of side.bench) if (line.espn_id) slots[line.espn_id] = line.slot
   }
   return slots
+}
+
+/** Our actual points by ESPN id from a matchup, for a week other than the current one. */
+function ourPointsByEspnId(matchup: MatchupResponse): Record<string, number | null> {
+  const points: Record<string, number | null> = {}
+  for (const line of [...matchup.our_team.starters, ...matchup.our_team.bench]) {
+    if (line.espn_id) points[line.espn_id] = knownScore(line.points)
+  }
+  return points
 }
 
 const FLASH_MS = 1800
@@ -108,6 +119,7 @@ export function GamedayPage() {
   const isConfigured = Boolean(config.league_id && config.team_id)
 
   const [week, setWeek] = useSelectedWeek()
+  const currentWeek = useCurrentWeek()
   const { search } = useLocation()
   const openGame = useOpenGame()
   const openScoringGuide = useOpenScoringGuide()
@@ -142,7 +154,8 @@ export function GamedayPage() {
     openOnHash()
     window.addEventListener('hashchange', openOnHash)
     return () => window.removeEventListener('hashchange', openOnHash)
-  }, [])
+    // The panel only renders once the league config has loaded, so check again then.
+  }, [isConfigured])
 
   if (!isConfigured) {
     if (configLoading) return <PageSkeleton title="Gameday" />
@@ -197,6 +210,13 @@ export function GamedayPage() {
   const deficitsLoading = deficitsQuery.isPending && validWeek
 
   const shownWeek = matchup?.week ?? (validWeek ? weekValue : null)
+  // Our cards show live points only for the current week. Any other week takes them from its
+  // matchup, and shows dashes while that week's matchup is loading or missing rather than another
+  // week's numbers.
+  const viewingCurrentWeek = currentWeek == null || !validWeek || weekValue === currentWeek
+  const weekPoints = viewingCurrentWeek ? null
+    : matchup && matchup.week === weekValue && !query.isPlaceholderData ? ourPointsByEspnId(matchup) : {}
+
   const subtitle = matchup
     ? `Week ${matchup.week} · ${matchup.our_team.team.name} vs ${matchup.opponent.team.name}`
     : shownWeek === null ? undefined : bye ? `Week ${shownWeek} · bye week` : `Week ${shownWeek}`
@@ -280,9 +300,14 @@ export function GamedayPage() {
             config={config}
             week={week}
             banner={validWeek && <ByeCrunchBanner config={config} week={weekValue} />}
+            weekPoints={weekPoints}
           />
         </div>
-        <aside className={stale ? 'gameday-rail matchup-stale' : 'gameday-rail'} aria-label="Opponent">
+        <aside
+          className={stale ? 'gameday-rail matchup-stale' : 'gameday-rail'}
+          aria-label="Opponent"
+          aria-busy={query.isPlaceholderData || undefined}
+        >
           {rail}
         </aside>
       </div>
@@ -309,11 +334,12 @@ export function GamedayPage() {
           </div>
         </details>
       )}
+      {deficitsQuery.error && !deficits && (
+        // Outside the collapsed panel, so the failure is seen without opening it.
+        <ErrorAlert mt="md" onRetry={() => void deficitsQuery.refetch()}>Couldn't load roster deficits. {String(deficitsQuery.error)}</ErrorAlert>
+      )}
       <details className="trade-section" id="deficits" ref={deficitsRef}>
         <summary>Roster deficits</summary>
-        {deficitsQuery.error && !deficits && (
-          <ErrorAlert onRetry={() => void deficitsQuery.refetch()}>Couldn't load roster deficits. {String(deficitsQuery.error)}</ErrorAlert>
-        )}
         {(deficitsLoading || deficits) && (
           <RosterDeficitsGrid
             deficits={deficits}

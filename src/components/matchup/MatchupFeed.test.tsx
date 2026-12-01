@@ -97,7 +97,7 @@ function renderPanel(eventId: string | null) {
   render(
     <MantineProvider>
       <MemoryRouter>
-        <GamesPanel games={matchupGames(matchup)} updatedAt={null} gameHref={(id) => `/matchup/game/${id}`} />
+        <GamesPanel games={matchupGames(matchup)} updatedAt={null} gameHref={(id) => `/gameday/game/${id}`} />
       </MemoryRouter>
     </MantineProvider>,
   )
@@ -107,7 +107,7 @@ it('links a game tile to its details only when the game has an id', () => {
   renderPanel('evt-1')
   const links = screen.getAllByRole('link')
   expect(links).toHaveLength(1)
-  expect(links[0].getAttribute('href')).toBe('/matchup/game/evt-1')
+  expect(links[0].getAttribute('href')).toBe('/gameday/game/evt-1')
   expect(within(links[0]).getByText('TB 14 – 17 ATL')).toBeTruthy()
   expect(within(links[0]).getByText('Game details →')).toBeTruthy()
 })

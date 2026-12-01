@@ -4,7 +4,7 @@ import { MantineProvider } from '@mantine/core'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { GamedayPage } from './GamedayPage'
 import {
-  ApiError, getByeOutlook, getCurrentWeek, getLineupRoster, getMatchup, getRosterDeficits, getScoreboard,
+  ApiError, getByeOutlook, getCurrentWeek, getLineupRoster, getLivePlayers, getMatchup, getRosterDeficits, getScoreboard,
   getTradeCandidates, getWaiverRecommendations,
 } from '../api/client'
 import { matchupFixture } from './matchup/fixtures'
@@ -20,6 +20,7 @@ vi.mock('../api/client', async (importOriginal) => ({
   getWaiverRecommendations: vi.fn(), getTradeCandidates: vi.fn(), getTeamNames: vi.fn().mockResolvedValue({}),
   getMatchup: vi.fn(), getScoreboard: vi.fn(), getMatchupFeed: vi.fn().mockResolvedValue({ items: [] }),
   getRecentNews: vi.fn().mockResolvedValue({ has_news_24h: {} }),
+  getLivePlayers: vi.fn().mockResolvedValue({ players: {} }),
 }))
 Object.defineProperty(window, 'matchMedia', {
   writable: true, value: vi.fn(() => ({ matches: false, addListener: vi.fn(), removeListener: vi.fn(),
@@ -154,4 +155,34 @@ it('shows the ESPN market line on lineup cards, cold for a rarely started player
   expect(card('Sample Quarterback').querySelector('.espn-cold')).toBeNull()
   expect(card('Sample Receiver').querySelector('.espn-cold')).not.toBeNull()
   expect(card('Sample Tight End').querySelector('.espn-line')).toBeNull()
+})
+
+it('shows our points for a past week from that week\'s matchup, not live data', async () => {
+  // Week 3 while week 9 is current, as when the Scoreboard's week 3 "Open matchup" lands here.
+  const past = { ...matchupFixture(), week: 3 }
+  past.our_team = { ...past.our_team, starters: [{ ...past.our_team.starters[0], espn_id: 'espn-qb', points: 21.5 }, ...past.our_team.starters.slice(1)] }
+  vi.mocked(getMatchup).mockResolvedValue(past)
+  const { container } = start('/gameday?week=3')
+  await screen.findAllByText('Sample Quarterback')
+  const card = [...container.querySelectorAll('.lineup-player-details')].find((c) => c.textContent?.includes('Sample Quarterback'))!
+  await waitFor(() => expect(card.textContent).toContain('21.5'))
+  expect(getLivePlayers).not.toHaveBeenCalled()
+})
+
+it('keeps staged swaps when the phone switch flips to the opponent and back', async () => {
+  const { container } = start()
+  fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
+  expect(await screen.findByRole('region', { name: 'Review before submitting · 1 swap' })).toBeTruthy()
+  fireEvent.click(await screen.findByText('Opponent · Waiver Wolves'))
+  await waitFor(() => expect(container.querySelector('.gameday-body')?.getAttribute('data-tab')).toBe('opponent'))
+  fireEvent.click(screen.getByText('Your lineup'))
+  await waitFor(() => expect(container.querySelector('.gameday-body')?.getAttribute('data-tab')).toBe('lineup'))
+  expect(screen.getByRole('region', { name: 'Review before submitting · 1 swap' })).toBeTruthy()
+})
+
+it('shows a roster-deficits failure outside the collapsed panel, with Retry', async () => {
+  vi.mocked(getRosterDeficits).mockRejectedValue(new Error('deficits down'))
+  start()
+  const alert = await screen.findByText(/Couldn't load roster deficits/)
+  expect(alert.closest('details')).toBeNull()
 })

@@ -145,7 +145,7 @@ it('renders IR hints for starters and bench with a blocking warning', async () =
   expect(screen.getByText('An IR slot is open.')).toBeTruthy()
   expect(screen.getByText('This player is active again.')).toBeTruthy()
   expect(screen.getByRole('alert', { name: 'IR player needs activation' }).textContent).toMatch(/ESPN blocks lineup and waiver transactions/)
-  expect(screen.queryByRole('button', { name: /Apply/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^(Apply|Start )/ })).toBeNull()
   const submit = screen.getByRole('button', { name: 'Submit lineup changes' }) as HTMLButtonElement
   expect(submit.disabled).toBe(true)
   fireEvent.click(submit)

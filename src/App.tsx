@@ -58,7 +58,8 @@ function App() {
               {/* The old Lineup and Matchup pages, merged into Gameday. Old links keep their week. */}
               <Route path="lineup" element={<RedirectKeepingLocation to="/gameday" />} />
               <Route path="matchup" element={<RedirectKeepingLocation to="/gameday" />} />
-              <Route path="matchup/game/:eventId" element={<GameDetailsPage />} />
+              <Route path="matchup/game/:eventId" element={<RedirectKeepingLocation to="/gameday/game/:eventId" />} />
+              <Route path="gameday/game/:eventId" element={<GameDetailsPage />} />
               <Route path="scoreboard" element={<ScoreboardPage />} />
               <Route path="scoring" element={<ScoringGuidePage />} />
               <Route path="inbox" element={<TradeInboxPage />} />
