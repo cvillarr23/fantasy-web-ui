@@ -12,6 +12,7 @@ import { ScoreValue } from '../ui/ScoreValue'
 import { isZeroProjection, knownScore, slotLabel } from './matchupFormat'
 import { matchupGlossary } from './matchupGlossary'
 import { TeamLogo } from './TeamLogo'
+import { sortBySlot } from '../player/positionOrder'
 
 const COLUMNS = ['Slot', 'Player', 'Pos', 'Actual', 'Projected']
 
@@ -82,7 +83,7 @@ function PlayerRow({ line, starter, onOpenPlayer, recentNews }: LineProps) {
 function MobilePlayer({ line, starter, onOpenPlayer, recentNews }: LineProps) {
   const open = playerOpener(line, onOpenPlayer)
   return (
-    <div className={`matchup-mobile-player${open ? ' player-openable' : ''}`} onClick={openFromSurface(open)}>
+    <div className={`matchup-mobile-player${open ? ' player-openable' : ''}`} onClick={openFromSurface(open)} data-espn-id={line.espn_id ?? undefined}>
       <div>
         <Text size="xs" c="dimmed">{slotLabel(line.slot, line.position)}</Text>
         <Text fw={600}>
@@ -126,6 +127,7 @@ function PlayerTable({ lines, header, ...rest }: ListProps & { header?: boolean 
 /** One team's starters, plus its bench in a collapsed panel. Phones get player cards and wider
  * screens a table, switched in CSS. */
 export function MatchupTeamCard({ side, label, id, ...extras }: PlayerExtras & { side: MatchupTeamSide; label: string; id: string }) {
+  const starters = sortBySlot(side.starters)
   return (
     <section id={id} className="matchup-team-card" aria-label={`${label}: ${side.team.name}`}>
       <header className="matchup-team-header">
@@ -136,9 +138,9 @@ export function MatchupTeamCard({ side, label, id, ...extras }: PlayerExtras & {
         </div>
       </header>
       <div className="matchup-player-cards">
-        {side.starters.map((line) => <MobilePlayer key={line.player_id} line={line} starter {...extras} />)}
+        {starters.map((line) => <MobilePlayer key={line.player_id} line={line} starter {...extras} />)}
       </div>
-      <PlayerTable lines={side.starters} starter header {...extras} />
+      <PlayerTable lines={starters} starter header {...extras} />
       <details className="trade-section matchup-bench">
         <summary>Bench ({side.bench.length})</summary>
         <div className="matchup-player-cards">

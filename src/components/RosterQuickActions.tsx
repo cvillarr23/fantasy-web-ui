@@ -11,8 +11,8 @@ export function RosterQuickActions({ page, week }: {
   return (
     <Group gap="xs" aria-label="Roster tools">
       {page !== 'lineup' && (
-        <Button component={Link} to={`/lineup${query}`} variant="subtle" size="xs">
-          Back to lineup{valid ? ` · Week ${value}` : ''}
+        <Button component={Link} to={`/gameday${query}`} variant="subtle" size="xs">
+          Back to gameday{valid ? ` · Week ${value}` : ''}
         </Button>
       )}
       {page !== 'waivers' && (

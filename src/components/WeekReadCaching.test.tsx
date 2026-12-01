@@ -2,9 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MantineProvider } from '@mantine/core'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { MatchupPage } from './MatchupPage'
+import { GamedayPage } from './GamedayPage'
 import { ScoreboardPage } from './ScoreboardPage'
-import { LineupPage } from './LineupPage'
 import { WaiverPage } from './WaiverPage'
 import {
   ApiError,
@@ -76,9 +75,8 @@ function start(url: string) {
     <MantineProvider>
       <MemoryRouter initialEntries={[url]}>
         <Routes>
-          <Route path="/matchup" element={<MatchupPage />} />
+          <Route path="/gameday" element={<GamedayPage />} />
           <Route path="/scoreboard" element={<ScoreboardPage />} />
-          <Route path="/lineup" element={<LineupPage />} />
           <Route path="/waivers" element={<WaiverPage />} />
         </Routes>
       </MemoryRouter>
@@ -87,11 +85,11 @@ function start(url: string) {
 }
 
 it('revisiting the matchup page renders cached data without a request', async () => {
-  start('/matchup?week=5')
+  start('/gameday?week=5')
   expect((await screen.findAllByText('Rivals')).length).toBeGreaterThan(0)
   cleanup()
 
-  start('/matchup?week=5')
+  start('/gameday?week=5')
   expect(screen.getAllByText('Rivals').length).toBeGreaterThan(0)
   expect(screen.queryByRole('status', { name: 'Loading matchup' })).toBeNull()
   expect(getMatchup).toHaveBeenCalledTimes(1)
@@ -99,11 +97,11 @@ it('revisiting the matchup page renders cached data without a request', async ()
 
 it('caches a bye week instead of retrying it as an error', async () => {
   vi.mocked(getMatchup).mockRejectedValue(new ApiError(404, 'No matchup'))
-  start('/matchup?week=5')
+  start('/gameday?week=5')
   expect(await screen.findByText(/No matchup found for this week/)).toBeTruthy()
   cleanup()
 
-  start('/matchup?week=5')
+  start('/gameday?week=5')
   expect(screen.getByText(/No matchup found for this week/)).toBeTruthy()
   expect(getMatchup).toHaveBeenCalledTimes(1)
 })
@@ -121,7 +119,7 @@ it('revisiting the scoreboard renders cached data without a request', async () =
 
 it('lineup and waivers share one roster-deficits read for the same week', async () => {
   vi.mocked(getLineupRoster).mockResolvedValue({ starters: [player('Starter', 'RB')], bench: [] })
-  start('/lineup?week=5')
+  start('/gameday?week=5')
   await screen.findByText('Deficits grid')
   cleanup()
 
@@ -142,7 +140,7 @@ it('switching weeks never prunes the other week\'s staged swaps against the wron
       : Promise.resolve({ starters: [player('Five', 'RB')], bench: [player('FiveBench', 'BE')] }),
   )
 
-  start('/lineup?week=5')
+  start('/gameday?week=5')
   await screen.findByRole('button', { name: 'Next week' })
   await waitFor(() => expect(getLineupRoster).toHaveBeenCalledWith(2026, 5))
   fireEvent.click(screen.getByRole('button', { name: 'Next week' }))

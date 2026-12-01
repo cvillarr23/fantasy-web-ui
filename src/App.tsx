@@ -19,8 +19,8 @@ const DraftDayPage = lazy(() =>
 )
 import { Layout } from './components/Layout'
 import { PageSkeleton } from './components/skeletons'
-import { LineupPage } from './components/LineupPage'
-import { MatchupPage } from './components/MatchupPage'
+import { GamedayPage } from './components/GamedayPage'
+import { RedirectKeepingLocation } from './components/RedirectKeepingLocation'
 const GameDetailsPage = lazy(() =>
   import('./components/GameDetailsPage').then((m) => ({ default: m.GameDetailsPage })),
 )
@@ -51,12 +51,15 @@ function App() {
         <Suspense fallback={<PageSkeleton label="Loading view" />}>
           <Routes>
             <Route element={<Layout />}>
-              <Route index element={<Navigate to="/lineup" replace />} />
+              <Route index element={<Navigate to="/gameday" replace />} />
               <Route path="draft" element={<DraftDayPage />} />
               <Route path="practice" element={<PracticeDraftScreen />} />
-              <Route path="lineup" element={<LineupPage />} />
-              <Route path="matchup" element={<MatchupPage />} />
-              <Route path="matchup/game/:eventId" element={<GameDetailsPage />} />
+              <Route path="gameday" element={<GamedayPage />} />
+              {/* The old Lineup and Matchup pages, merged into Gameday. Old links keep their week. */}
+              <Route path="lineup" element={<RedirectKeepingLocation to="/gameday" />} />
+              <Route path="matchup" element={<RedirectKeepingLocation to="/gameday" />} />
+              <Route path="matchup/game/:eventId" element={<RedirectKeepingLocation to="/gameday/game/:eventId" />} />
+              <Route path="gameday/game/:eventId" element={<GameDetailsPage />} />
               <Route path="scoreboard" element={<ScoreboardPage />} />
               <Route path="scoring" element={<ScoringGuidePage />} />
               <Route path="inbox" element={<TradeInboxPage />} />

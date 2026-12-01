@@ -47,7 +47,7 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear(); sessionStorage.clear(); queryClient.clear() })
 
-const start = () => renderForTest(<LineupEditor config={lineupConfig} week={9} />, '/lineup?week=9')
+const start = () => renderForTest(<LineupEditor config={lineupConfig} week={9} />, '/gameday?week=9')
 const card = async (name: string) =>
   within((await screen.findByText(name)).closest('.player-card') as HTMLElement)
 const points = (element: Element) => element.querySelector('strong')?.textContent

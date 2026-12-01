@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import { Badge, Group } from '@mantine/core'
 import { InfoTip } from './ui/InfoTip'
 import { lineupGlossary } from './lineupGlossary'
@@ -6,52 +7,64 @@ import type { PositionShortfall } from './lineupSummary'
 /** A count that is still loading (undefined), failed (null), or known. */
 type Loadable<T> = T | null | undefined
 
+/** What a pill points at: rows flagged with that name (`data-flags`), or the deficits panel. */
+export type LineupJumpTarget = 'zero' | 'suggested' | 'injured' | 'deficits'
+
 interface Props {
-  suggestedChanges: Loadable<number>
+  zeroStarters: Loadable<number>
+  suggestedMoves: Loadable<number>
   injuredStarters: Loadable<number>
-  byeCrunchWeeks: Loadable<number[]>
   shortfalls: Loadable<PositionShortfall[]>
-  /** Called with the section id when a pill that jumps to a section is clicked. */
-  onNavigate?: (sectionId: string) => void
+  /** Called when a pill is clicked, so the page can scroll to and highlight what it counts. */
+  onJump?: (target: LineupJumpTarget) => void
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
-/** Header pills that count what needs attention and link to the section that explains it. */
-export function LineupSummaryPills({ suggestedChanges, injuredStarters, byeCrunchWeeks, shortfalls, onNavigate }: Props) {
-  const jump = (id: string) => () => onNavigate?.(id)
+/** Pills that count what needs attention in the lineup. Margin, win chance and the bye crunch
+ * aren't repeated here because the page shows them in the summary and the bye banner. A count
+ * of zero hides its pill; loading or failed counts say so. */
+export function LineupSummaryPills({ zeroStarters, suggestedMoves, injuredStarters, shortfalls, onJump }: Props) {
+  const counts = [zeroStarters, suggestedMoves, injuredStarters]
+  const pill = (target: LineupJumpTarget, text: string, color?: string) => (
+    <Badge
+      component="a"
+      href={target === 'deficits' ? '#deficits' : '#set-lineup'}
+      size="lg"
+      variant="light"
+      color={color}
+      onClick={(event: MouseEvent) => {
+        if (!onJump) return
+        event.preventDefault()
+        onJump(target)
+      }}
+    >
+      {text}
+    </Badge>
+  )
   return (
-    <Group gap="sm" aria-label="Lineup summary">
-      <Badge component="a" href="#set-lineup" size="lg" variant="light" onClick={jump('set-lineup')}>
-        {suggestedChanges === undefined ? '… suggested changes'
-          : suggestedChanges === null ? 'Suggested changes unavailable'
-          : plural(suggestedChanges, 'suggested change')}
-      </Badge>
-      <Badge component="a" href="#set-lineup" size="lg" variant="light" color={injuredStarters ? 'red' : 'gray'} onClick={jump('set-lineup')}>
-        {injuredStarters === undefined ? '… injured starters'
-          : injuredStarters === null ? 'Injured starters unavailable'
-          : injuredStarters === 0 ? 'No injured starters'
-          : plural(injuredStarters, 'injured starter')}
-      </Badge>
-      {byeCrunchWeeks?.length ? (
-        <Badge component="a" href="#bye-crunch" size="lg" variant="light" color="yellow" onClick={jump('bye-crunch')}>
-          Bye crunch: weeks {byeCrunchWeeks.join(', ')}
-        </Badge>
+    <Group gap="sm" aria-label="Lineup checks">
+      {counts.some((count) => count === undefined) ? (
+        <Badge size="lg" variant="light" color="gray">… lineup checks</Badge>
+      ) : counts.some((count) => count === null) ? (
+        <Badge size="lg" variant="light" color="gray">Lineup checks unavailable</Badge>
+      ) : counts.every((count) => count === 0) ? (
+        <Badge size="lg" variant="light" color="gray">No lineup issues</Badge>
       ) : (
-        <Badge size="lg" variant="light" color={byeCrunchWeeks === null ? 'gray' : 'yellow'}>
-          {byeCrunchWeeks === undefined ? '… bye outlook' : byeCrunchWeeks === null ? 'Bye outlook unavailable' : 'No bye crunch ahead'}
-        </Badge>
+        <>
+          {zeroStarters ? pill('zero', `${plural(zeroStarters, 'starter')} projected 0.0`, 'red') : null}
+          {suggestedMoves ? pill('suggested', plural(suggestedMoves, 'suggested move')) : null}
+          {injuredStarters ? pill('injured', plural(injuredStarters, 'injured starter'), 'red') : null}
+        </>
       )}
       {shortfalls?.length ? (
-        <Badge component="a" href="#deficits" size="lg" variant="light" color="red" onClick={jump('deficits')}>
-          {plural(shortfalls.length, 'position')} short
-        </Badge>
+        pill('deficits', `Short at ${shortfalls.map((s) => s.position).join(', ')}`, 'red')
       ) : (
         <Badge size="lg" variant="light" color="gray">
           {shortfalls === undefined ? '… roster positions' : shortfalls === null ? 'Roster positions unavailable' : 'All positions covered'}
         </Badge>
       )}
-      <InfoTip label="a bye crunch">{lineupGlossary.byeCrunch}</InfoTip>
+      <InfoTip label="a position shortfall" href={lineupGlossary.shortfall.href}>{lineupGlossary.shortfall.text}</InfoTip>
     </Group>
   )
 }

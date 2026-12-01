@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest'
-import { injuredStarterCount, positionShortfalls } from './lineupSummary'
+import { describe, expect, it } from 'vitest'
+import { injuredStarterCount, positionShortfalls, unavailableByPosition, unavailableText } from './lineupSummary'
+import { lineupPlayer } from './lineupFixtures'
 import type { LineupPlayerLine, LineupRosterResponse, RosterDeficitsResponse } from '../api/types'
 
 const line = (id: string, injury: string | null): LineupPlayerLine => ({
@@ -30,4 +31,28 @@ it('lists short positions in display order with how many are missing', () => {
 
 it('treats an unknown team as having no shortfalls', () => {
   expect(positionShortfalls(deficits, '99')).toEqual([])
+})
+
+describe('unavailableByPosition', () => {
+  const roster = {
+    starters: [
+      lineupPlayer('rb1', 'Starter', 'RB', 'RB', { injury_status: 'OUT' }),
+      lineupPlayer('wr1', 'Questionable', 'WR', 'WR', { injury_status: 'QUESTIONABLE' }),
+    ],
+    bench: [
+      lineupPlayer('rb2', 'Bye back', 'RB', 'BE', { bye_week: 9 }),
+      lineupPlayer('rb3', 'Hurt', 'RB', 'IR', { injury_status: 'OUT', bye_week: 9 }),
+      lineupPlayer('k1', 'Kicker', 'K', 'BE', { injury_status: 'OUT' }),
+    ],
+  }
+
+  it('counts each player once, IR before bye before out, and skips questionable', () => {
+    expect(unavailableByPosition(roster, 9)).toEqual({ RB: { out: 1, ir: 1, bye: 1 }, WR: { out: 0, ir: 0, bye: 0 } })
+  })
+
+  it('reads as a short note, or nothing when everyone can play', () => {
+    expect(unavailableText({ out: 1, ir: 1, bye: 1 })).toBe('1 out · 1 IR · 1 on bye this week')
+    expect(unavailableText({ out: 0, ir: 0, bye: 0 })).toBeNull()
+    expect(unavailableText(undefined)).toBeNull()
+  })
 })

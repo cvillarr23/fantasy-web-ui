@@ -10,8 +10,7 @@ import { ActionDetailPage, ActivityPage, SessionDetailPage } from './ActivityPag
 import { AnalyticsPage } from './AnalyticsPage'
 import { DraftConfigProvider } from './DraftConfigProvider'
 import { LeaguePage } from './LeaguePage'
-import { LineupPage } from './LineupPage'
-import { MatchupPage } from './MatchupPage'
+import { GamedayPage } from './GamedayPage'
 import { MoveOverviewPage } from './MoveOverviewPage'
 import { ScoreboardPage } from './ScoreboardPage'
 import { SettingsPage } from './SettingsPage'
@@ -74,8 +73,7 @@ function renderAt(url: string, path: string, page: ReactElement) {
 const pages: [name: string, url: string, path: string, page: () => ReactElement][] = [
   ['League', '/league?week=5', '/league', () => <LeaguePage />],
   ['Waivers', '/waivers?week=5', '/waivers', () => <WaiverPage />],
-  ['Lineup', '/lineup?week=5', '/lineup', () => <LineupPage />],
-  ['Matchup', '/matchup?week=5', '/matchup', () => <MatchupPage />],
+  ['Gameday', '/gameday?week=5', '/gameday', () => <GamedayPage />],
   ['Scoreboard', '/scoreboard?week=5', '/scoreboard', () => <ScoreboardPage />],
   ['Activity', '/activity', '/activity', () => <ActivityPage />],
   ['Submission detail', '/activity/actions/1', '/activity/actions/:id', () => <ActionDetailPage />],
@@ -90,8 +88,7 @@ const pageHeadings: [name: string, title: string, url: string, path: string, pag
   ['Practice Draft', 'Practice Draft', '/practice', '/practice', () => <PracticeDraftScreen />],
   ['League', 'Standings & leaders', '/league?week=5', '/league', () => <LeaguePage />],
   ['Waivers', 'Waivers', '/waivers?week=5', '/waivers', () => <WaiverPage />],
-  ['Lineup', 'Lineup', '/lineup?week=5', '/lineup', () => <LineupPage />],
-  ['Matchup', 'Matchup', '/matchup?week=5', '/matchup', () => <MatchupPage />],
+  ['Gameday', 'Gameday', '/gameday?week=5', '/gameday', () => <GamedayPage />],
   ['Scoreboard', 'Scoreboard', '/scoreboard?week=5', '/scoreboard', () => <ScoreboardPage />],
   ['Inbox', 'Inbox', '/inbox', '/inbox', () => <TradeInboxPage />],
   ['Trades', 'Trades', '/trades', '/trades', () => <TradePage />],

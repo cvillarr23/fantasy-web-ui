@@ -8,8 +8,7 @@ const GROUPS = [
   {
     title: 'Your team',
     links: [
-      ['/lineup', 'Lineup'],
-      ['/matchup', 'Matchup'],
+      ['/gameday', 'Gameday'],
       ['/waivers', 'Waivers'],
       ['/trades', 'Trades'],
       ['/inbox', 'Inbox'],

@@ -4,7 +4,7 @@ description: One NFL game in your matchup, with the fantasy points each side got
 sidebar_position: 4.5
 ---
 
-Route: `/matchup/game/{event_id}`, with the same `?week=` as the [Matchup](./matchup.md) page (the current week without one). Open it from a tile in the games panel, or with **Open game details** in a player's popover. **← Matchup** goes back.
+Route: `/gameday/game/{event_id}` (old `/matchup/game/{event_id}` links redirect here), with the same `?week=` as the [Gameday](./gameday.md) page (the current week without one). Open it from a tile in the games panel, or with **Open game details** in a player's popover. **← Gameday** goes back.
 
 ## What does it show?
 

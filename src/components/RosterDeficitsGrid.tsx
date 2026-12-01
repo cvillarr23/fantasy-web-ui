@@ -4,7 +4,7 @@ import { InfoTip } from './ui/InfoTip'
 import { SkeletonRegion, TableRowsSkeleton } from './skeletons'
 import { useTeamNames } from '../hooks/useTeamNames'
 import { lineupGlossary } from './lineupGlossary'
-import { DEFICIT_POSITIONS } from './lineupSummary'
+import { DEFICIT_POSITIONS, unavailableText, type Unavailable } from './lineupSummary'
 import type { RosterDeficitsResponse, RosterPositionDeficit } from '../api/types'
 
 interface Props {
@@ -14,6 +14,8 @@ interface Props {
   loading?: boolean
   /** Showing the previous week's data while the next one loads. */
   updating?: boolean
+  /** Our rostered players who can't play this week, by position, shown under each tile. */
+  unavailable?: Record<string, Unavailable>
 }
 
 function ownStatus(cell: RosterPositionDeficit | undefined): { text: string; short: boolean } {
@@ -26,7 +28,7 @@ function ownStatus(cell: RosterPositionDeficit | undefined): { text: string; sho
 const cellLabel = (cell: RosterPositionDeficit | undefined) => cell ? `${cell.rostered}/${cell.starters_required}` : '—'
 
 /** Where the league's rosters can't fill their starting slots, with your own gaps first. */
-export function RosterDeficitsGrid({ deficits, myTeamId, loading = false, updating = false }: Props) {
+export function RosterDeficitsGrid({ deficits, myTeamId, loading = false, updating = false, unavailable }: Props) {
   const teamNames = useTeamNames()
 
   if (loading) {
@@ -90,6 +92,7 @@ export function RosterDeficitsGrid({ deficits, myTeamId, loading = false, updati
           <div className="deficit-tiles">
             {DEFICIT_POSITIONS.map((position) => {
               const status = ownStatus(mine[position])
+              const note = unavailableText(unavailable?.[position])
               return (
                 <div key={position} className={`deficit-tile${status.short ? ' deficit-tile-short' : ''}`}>
                   <span className="deficit-tile-position">{position}</span>
@@ -97,6 +100,7 @@ export function RosterDeficitsGrid({ deficits, myTeamId, loading = false, updati
                   <span className="deficit-tile-status">
                     {mine[position] && <span aria-hidden="true">{status.short ? '▲ ' : '✓ '}</span>}{status.text}
                   </span>
+                  {note && <span className="deficit-tile-note">{note}</span>}
                 </div>
               )
             })}

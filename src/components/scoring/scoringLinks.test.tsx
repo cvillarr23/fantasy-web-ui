@@ -9,7 +9,7 @@ import { DraftConfigContext } from '../../hooks/useDraftConfig'
 import { playerSummaryLive } from '../../stories/fixtures'
 import { renderForTest } from '../jobs/renderForTest'
 import { matchupConfig } from '../matchup/fixtures'
-import { MatchupPage } from '../MatchupPage'
+import { GamedayPage } from '../GamedayPage'
 import { PickFeed } from '../PickFeed'
 import { scoredMatchupFixture } from './fixtures'
 
@@ -55,7 +55,7 @@ async function followPopoverLink() {
 
 describe('links to the scoring guide', () => {
   it('opens it from the Matchup games panel, keeping the chosen week', async () => {
-    openAt('/matchup?week=5', '/matchup', <MatchupPage />)
+    openAt('/gameday?week=5', '/gameday', <GamedayPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'How fantasy scoring works →' }))
     expect(screen.getByTestId('destination').textContent).toBe('/scoring?week=5')
   })

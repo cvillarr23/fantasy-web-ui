@@ -12,9 +12,9 @@ sequenceDiagram
     participant P as oauth2-proxy
     participant N as nginx (UI)
     participant A as Core API
-    B->>P: GET /lineup
+    B->>P: GET /gameday
     P-->>B: redirect to sign-in (no session)
-    B->>P: GET /lineup (session cookie)
+    B->>P: GET /gameday (session cookie)
     P->>N: forward
     N-->>B: SPA
     B->>P: GET /v1/matchup

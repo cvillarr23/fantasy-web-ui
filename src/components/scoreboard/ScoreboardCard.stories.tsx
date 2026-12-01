@@ -88,7 +88,7 @@ export const Feature: StoryObj<typeof ScoreboardFeature> = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Your team')).toBeVisible()
     await expect(canvas.getByText('~63%')).toBeVisible()
-    await expect(canvas.getByRole('link', { name: 'Open matchup' })).toHaveAttribute('href', '/matchup?week=7')
+    await expect(canvas.getByRole('link', { name: 'Open matchup' })).toHaveAttribute('href', '/gameday?week=7')
   },
 }
 export const FeaturePhone: StoryObj<typeof ScoreboardFeature> = {

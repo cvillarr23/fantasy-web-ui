@@ -7,41 +7,53 @@ afterEach(cleanup)
 
 const view = (props: Partial<Parameters<typeof LineupSummaryPills>[0]> = {}) => render(
   <MantineProvider>
-    <LineupSummaryPills suggestedChanges={2} injuredStarters={1} byeCrunchWeeks={[9, 12]} shortfalls={[{ position: 'TE', short: 1 }]} {...props} />
+    <LineupSummaryPills zeroStarters={1} suggestedMoves={2} injuredStarters={1} shortfalls={[{ position: 'TE', short: 1 }]} {...props} />
   </MantineProvider>,
 )
 
 it('counts what needs attention and links each pill to its section', () => {
   view()
-  expect(screen.getByRole('link', { name: '2 suggested changes' }).getAttribute('href')).toBe('#set-lineup')
+  expect(screen.getByRole('link', { name: '1 starter projected 0.0' }).getAttribute('href')).toBe('#set-lineup')
+  expect(screen.getByRole('link', { name: '2 suggested moves' }).getAttribute('href')).toBe('#set-lineup')
   expect(screen.getByRole('link', { name: '1 injured starter' }).getAttribute('href')).toBe('#set-lineup')
-  expect(screen.getByRole('link', { name: 'Bye crunch: weeks 9, 12' }).getAttribute('href')).toBe('#bye-crunch')
-  expect(screen.getByRole('link', { name: '1 position short' }).getAttribute('href')).toBe('#deficits')
+  expect(screen.getByRole('link', { name: 'Short at TE' }).getAttribute('href')).toBe('#deficits')
 })
 
-it('says so while counts load, and when they could not be read', () => {
-  view({ suggestedChanges: undefined, injuredStarters: undefined, byeCrunchWeeks: undefined, shortfalls: undefined })
-  for (const text of ['… suggested changes', '… injured starters', '… bye outlook', '… roster positions']) {
-    expect(screen.getByText(text)).toBeTruthy()
-  }
+it('does not repeat what the page shows elsewhere', () => {
+  view()
+  expect(screen.queryByText(/bye crunch/i)).toBeNull()
+  expect(screen.queryByText(/win chance|margin/i)).toBeNull()
+})
+
+it('hides a count of zero, and says so when every count is zero', () => {
+  view({ zeroStarters: 0, injuredStarters: 0 })
+  expect(screen.queryByText(/projected 0\.0/)).toBeNull()
+  expect(screen.queryByText(/injured/)).toBeNull()
   cleanup()
-  view({ suggestedChanges: null, injuredStarters: null, byeCrunchWeeks: null, shortfalls: null })
-  for (const text of ['Suggested changes unavailable', 'Injured starters unavailable', 'Bye outlook unavailable', 'Roster positions unavailable']) {
-    expect(screen.getByText(text)).toBeTruthy()
-  }
-})
-
-it('reports a clean week without making the quiet pills links', () => {
-  view({ suggestedChanges: 0, injuredStarters: 0, byeCrunchWeeks: [], shortfalls: [] })
-  expect(screen.getByText('0 suggested changes')).toBeTruthy()
-  expect(screen.getByText('No injured starters')).toBeTruthy()
-  expect(screen.getByText('No bye crunch ahead').closest('a')).toBeNull()
+  view({ zeroStarters: 0, suggestedMoves: 0, injuredStarters: 0, shortfalls: [] })
+  expect(screen.getByText('No lineup issues').closest('a')).toBeNull()
   expect(screen.getByText('All positions covered').closest('a')).toBeNull()
 })
 
-it('tells the page which section a pill opens', () => {
-  const onNavigate = vi.fn()
-  view({ onNavigate })
-  fireEvent.click(screen.getByRole('link', { name: '1 position short' }))
-  expect(onNavigate).toHaveBeenCalledWith('deficits')
+it('says so while counts load, and when they could not be read', () => {
+  view({ zeroStarters: undefined, suggestedMoves: undefined, injuredStarters: undefined, shortfalls: undefined })
+  expect(screen.getByText('… lineup checks')).toBeTruthy()
+  expect(screen.getByText('… roster positions')).toBeTruthy()
+  cleanup()
+  view({ zeroStarters: null, suggestedMoves: null, injuredStarters: null, shortfalls: null })
+  expect(screen.getByText('Lineup checks unavailable')).toBeTruthy()
+  expect(screen.getByText('Roster positions unavailable')).toBeTruthy()
+})
+
+it('tells the page what a pill points at instead of following the link', () => {
+  const onJump = vi.fn()
+  view({ onJump })
+  fireEvent.click(screen.getByRole('link', { name: '1 starter projected 0.0' }))
+  fireEvent.click(screen.getByRole('link', { name: 'Short at TE' }))
+  expect(onJump.mock.calls).toEqual([['zero'], ['deficits']])
+})
+
+it('explains a shortfall with a glossary link', () => {
+  view()
+  expect(screen.getByRole('button', { name: 'What is a position shortfall?' })).toBeTruthy()
 })

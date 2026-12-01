@@ -32,7 +32,7 @@ export const Default: Story = {
     await expect(canvas.getByRole('link', { name: /^Closest: Red Zone Raiders vs Pigskin Prophets, 1.7 pts/ })).toBeVisible()
     const yours = within(canvas.getByRole('region', { name: 'Your matchup' }))
     await expect(yours.getByText('Gridiron Gang')).toBeVisible()
-    await expect(yours.getByRole('link', { name: 'Open matchup' })).toHaveAttribute('href', '/matchup?week=7')
+    await expect(yours.getByRole('link', { name: 'Open matchup' })).toHaveAttribute('href', '/gameday?week=7')
     const league = within(canvas.getByRole('region', { name: /League Matchups/ }))
     await expect(league.queryByText('Gridiron Gang')).toBeNull()
     await expect(league.getByText('Bye week: no opponent')).toBeVisible()

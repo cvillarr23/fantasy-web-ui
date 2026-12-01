@@ -1,37 +1,37 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect } from 'storybook/test'
+import { expect, fn, userEvent } from 'storybook/test'
 import { LineupSummaryPills } from './LineupSummaryPills'
 
 const meta = {
   title: 'Lineup/LineupSummaryPills', component: LineupSummaryPills,
-  args: { suggestedChanges: 2, injuredStarters: 1, byeCrunchWeeks: [9, 12], shortfalls: [{ position: 'TE', short: 1 }] },
+  args: { zeroStarters: 1, suggestedMoves: 2, injuredStarters: 1, shortfalls: [{ position: 'RB', short: 1 }], onJump: fn() },
 } satisfies Meta<typeof LineupSummaryPills>
 export default meta
 type Story = StoryObj<typeof meta>
 
 export const NeedsAttention: Story = {
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('link', { name: '2 suggested changes' })).toHaveAttribute('href', '#set-lineup')
-    await expect(canvas.getByRole('link', { name: 'Bye crunch: weeks 9, 12' })).toHaveAttribute('href', '#bye-crunch')
-    await expect(canvas.getByRole('link', { name: '1 position short' })).toHaveAttribute('href', '#deficits')
+  play: async ({ canvas, args }) => {
+    await expect(canvas.getByRole('link', { name: '2 suggested moves' })).toHaveAttribute('href', '#set-lineup')
+    await userEvent.click(canvas.getByRole('link', { name: 'Short at RB' }))
+    await expect(args.onJump).toHaveBeenCalledWith('deficits')
   },
 }
 export const AllClear: Story = {
-  args: { suggestedChanges: 0, injuredStarters: 0, byeCrunchWeeks: [], shortfalls: [] },
+  args: { zeroStarters: 0, suggestedMoves: 0, injuredStarters: 0, shortfalls: [] },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('No bye crunch ahead')).toBeVisible()
-    await expect(canvas.queryAllByRole('link')).toHaveLength(2)
+    await expect(canvas.getByText('No lineup issues')).toBeVisible()
+    await expect(canvas.queryAllByRole('link')).toHaveLength(0)
   },
 }
 export const Loading: Story = {
-  args: { suggestedChanges: undefined, injuredStarters: undefined, byeCrunchWeeks: undefined, shortfalls: undefined },
-  play: async ({ canvas }) => { await expect(canvas.getByText('… suggested changes')).toBeVisible() },
+  args: { zeroStarters: undefined, suggestedMoves: undefined, injuredStarters: undefined, shortfalls: undefined },
+  play: async ({ canvas }) => { await expect(canvas.getByText('… lineup checks')).toBeVisible() },
 }
 export const Unavailable: Story = {
-  args: { suggestedChanges: null, injuredStarters: null, byeCrunchWeeks: null, shortfalls: null },
-  play: async ({ canvas }) => { await expect(canvas.getByText('Bye outlook unavailable')).toBeVisible() },
+  args: { zeroStarters: null, suggestedMoves: null, injuredStarters: null, shortfalls: null },
+  play: async ({ canvas }) => { await expect(canvas.getByText('Lineup checks unavailable')).toBeVisible() },
 }
 export const Phone: Story = {
   globals: { viewport: { value: 'mobile1', isRotated: false } },
-  play: async ({ canvas }) => { await expect(canvas.getByRole('link', { name: '2 suggested changes' })).toBeVisible() },
+  play: async ({ canvas }) => { await expect(canvas.getByRole('link', { name: '2 suggested moves' })).toBeVisible() },
 }

@@ -18,7 +18,7 @@ export function ScoringGuidePage() {
   const query = useQuery(scoringRulesQuery(config.season), queryClient)
   return (
     <div className="dashboard">
-      <Anchor component={Link} to={`/matchup${weekSearch(params)}`} size="sm">← Matchup</Anchor>
+      <Anchor component={Link} to={`/gameday${weekSearch(params)}`} size="sm">← Gameday</Anchor>
       <PageHeader title="How fantasy points are scored" level={1} />
       <Text className="scoring-intro" data-testid="scoring-intro" mb="md">
         Your league turns real stats into points with a fixed rulebook. Every yard, catch and touchdown is worth a

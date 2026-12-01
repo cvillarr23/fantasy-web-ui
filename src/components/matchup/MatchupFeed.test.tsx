@@ -97,7 +97,7 @@ function renderPanel(eventId: string | null) {
   render(
     <MantineProvider>
       <MemoryRouter>
-        <GamesPanel games={matchupGames(matchup)} updatedAt={null} gameHref={(id) => `/matchup/game/${id}`} />
+        <GamesPanel games={matchupGames(matchup)} updatedAt={null} gameHref={(id) => `/gameday/game/${id}`} />
       </MemoryRouter>
     </MantineProvider>,
   )
@@ -107,7 +107,7 @@ it('links a game tile to its details only when the game has an id', () => {
   renderPanel('evt-1')
   const links = screen.getAllByRole('link')
   expect(links).toHaveLength(1)
-  expect(links[0].getAttribute('href')).toBe('/matchup/game/evt-1')
+  expect(links[0].getAttribute('href')).toBe('/gameday/game/evt-1')
   expect(within(links[0]).getByText('TB 14 – 17 ATL')).toBeTruthy()
   expect(within(links[0]).getByText('Game details →')).toBeTruthy()
 })
@@ -116,4 +116,33 @@ it('leaves tiles non-interactive while core sends no game id', () => {
   renderPanel(null)
   expect(screen.queryByRole('link')).toBeNull()
   expect(screen.queryByText('Game details →')).toBeNull()
+})
+
+it('colours points by who they help, so an opponent touchdown reads as bad for us', () => {
+  renderFeed()
+  expect(screen.getByText('+8.4').className).toContain('feed-delta-negative')
+  expect(screen.getByText('+1.2').className).toContain('feed-delta-positive')
+})
+
+it('labels each row with its team and lineup slot, and jumps to the player', () => {
+  const onShowPlayer = vi.fn()
+  const list = [
+    { ...items[0], espn_id: 'espn-a1' },
+    { ...items[1], espn_id: 'espn-c4' },
+    { ...items[4], espn_id: null },
+  ]
+  render(
+    <MantineProvider>
+      <MatchupFeed items={list} onOpenPlayer={vi.fn()}
+        context={{ teams: { mine: 'GG', theirs: 'WW' }, slots: { 'espn-a1': 'RB', 'espn-c4': 'WR' }, onShowPlayer }} />
+    </MantineProvider>,
+  )
+  const [ours, theirs, unknown] = screen.getAllByRole('listitem')
+  expect(within(ours).getByText('GG')).toBeTruthy()
+  expect(within(ours).getByText('RB')).toBeTruthy()
+  expect(within(theirs).getByText('WW')).toBeTruthy()
+  fireEvent.click(within(theirs).getByRole('button', { name: "Show Rival Receiver A in the opponent's lineup" }))
+  expect(onShowPlayer).toHaveBeenCalledWith(list[1])
+  // No ESPN id: no slot and nothing to jump to. The core id is never used in its place.
+  expect(within(unknown).queryByRole('button', { name: /^Show / })).toBeNull()
 })

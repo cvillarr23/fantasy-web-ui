@@ -1,4 +1,5 @@
 import type { LineupPlayerLine, LineupRosterResponse } from '../api/types'
+import { sortByPosition } from './player/positionOrder'
 
 export interface LineupSections {
   bench: LineupPlayerLine[]
@@ -12,7 +13,7 @@ export interface LineupSections {
 
 // Core returns IR players inside `bench` with slot "IR"; only the slot tells them apart.
 export function lineupSections(roster: LineupRosterResponse): LineupSections {
-  const bench = roster.bench.filter((line) => line.slot !== 'IR')
+  const bench = sortByPosition(roster.bench.filter((line) => line.slot !== 'IR'))
   const ir = roster.bench.filter((line) => line.slot === 'IR')
   const counts = roster.lineup_slot_counts ?? null
   const benchCapacity = counts ? counts.BE ?? null : null

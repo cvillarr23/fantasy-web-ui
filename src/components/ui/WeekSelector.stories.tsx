@@ -22,7 +22,7 @@ export const CurrentWeek: Story = {
 
 /** A `?week` override shows the "Current week" button, which removes it. */
 export const WeekOverride: Story = {
-  parameters: { route: '/lineup?week=6' },
+  parameters: { route: '/gameday?week=6' },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Current week' })).toBeVisible()
   },

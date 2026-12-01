@@ -15,9 +15,9 @@ export function LineupSuggestionPanel({ roster, onApply }: Props) {
 
   return (
     <section className="lineup-suggestion-panel">
-      <h3>Suggested start/sit changes</h3>
+      <h3>Suggested moves</h3>
       {suggestions.length === 0 ? (
-        <Text c="dimmed" size="sm">No suggested changes this week.</Text>
+        <Text c="dimmed" size="sm">No suggested moves this week.</Text>
       ) : (
         <ul className="lineup-suggestion-list">
           {suggestions.map(({ starter, benchPlayer, vorpDelta, explanation, applicable }) => (
@@ -65,7 +65,7 @@ export function LineupSuggestionPanel({ roster, onApply }: Props) {
 export function LineupSuggestionPanelSkeleton() {
   return (
     <section className="lineup-suggestion-panel">
-      <h3>Suggested start/sit changes</h3>
+      <h3>Suggested moves</h3>
       <PlayerListSkeleton rows={2} variant="row" label="Loading suggestions" />
     </section>
   )
