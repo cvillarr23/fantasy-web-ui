@@ -29,15 +29,18 @@ function nullWhenMissing<T>(read: Promise<T>): Promise<T | null> {
   })
 }
 
-function matchupKey(config: DraftConfig, week: number) {
-  return ['matchup', config.league_id, config.team_id, config.season, week] as const
+// Our own matchup keeps its original key; another team's adds that team's id.
+function matchupKey(config: DraftConfig, week: number, teamId?: string) {
+  const key = ['matchup', config.league_id, config.team_id, config.season, week] as const
+  return teamId ? [...key, teamId] as const : key
 }
 
-export function matchupQuery(config: DraftConfig, week: number) {
+/** Our matchup, or with `teamId` another team's (read-only on Gameday). */
+export function matchupQuery(config: DraftConfig, week: number, teamId?: string) {
   return queryOptions({
-    queryKey: matchupKey(config, week),
-    // A 404 means no opponent this week (bye, or the season hasn't reached it).
-    queryFn: () => nullWhenMissing(getMatchup(config.season, week)),
+    queryKey: matchupKey(config, week, teamId),
+    // A 404 means no opponent this week (bye, or the season hasn't reached it), or an unknown team.
+    queryFn: () => nullWhenMissing(teamId ? getMatchup(config.season, week, teamId) : getMatchup(config.season, week)),
     enabled: Boolean(config.league_id && config.team_id) && validWeek(week),
     // Live scores move while a game is on; polling also tells core to poll ESPN faster.
     refetchInterval: (query) => pollInterval(query.state.data),

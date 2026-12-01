@@ -53,7 +53,7 @@ function ByeRow({ side, role }: { side: ScoreboardTeamInfo; role?: string }) {
 
 /** One matchup in the league grid: both teams with actual and projected points, who is ahead
  * in words, and the favorite's win chance while there is one. */
-export function ScoreboardCard({ matchup, status }: { matchup: ScoreboardMatchup; status: WeekStatus | null }) {
+export function ScoreboardCard({ matchup, status, week }: { matchup: ScoreboardMatchup; status: WeekStatus | null; week: number }) {
   const { home, away } = matchup
   if (!home || !away) {
     const side = home ?? away
@@ -80,6 +80,17 @@ export function ScoreboardCard({ matchup, status }: { matchup: ScoreboardMatchup
           <span className="scoreboard-chance-bar" aria-hidden="true"><span style={{ width: `${favorite.value}%` }} /></span>
         </div>
       )}
+      {/* Another team's matchup opens read-only on Gameday, with the home team first. */}
+      <Button
+        component={Link}
+        to={`/gameday?week=${week}&team=${encodeURIComponent(home.team_id)}`}
+        variant="subtle"
+        size="xs"
+        className="scoreboard-card-open"
+        aria-label={`Open matchup: ${home.name} vs ${away.name}`}
+      >
+        Open matchup
+      </Button>
     </article>
   )
 }

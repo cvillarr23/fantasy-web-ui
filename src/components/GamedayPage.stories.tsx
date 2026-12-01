@@ -172,3 +172,29 @@ export const Phone: Story = {
     await expect(canvas.queryByRole('heading', { name: 'Set your lineup' })).toBeNull()
   },
 }
+
+const scoreboardWithTeams = {
+  season: 2026, week: 9,
+  matchups: [{
+    home: { team_id: '3', name: 'Gridiron Gang', logo_url: '', score: 62.4, projected: 118.2 },
+    away: { team_id: '4', name: 'Waiver Wolves', logo_url: '', score: 48.1, projected: 109.6 },
+  }],
+}
+
+/** Another team's matchup from a Scoreboard card: read-only, Home and Away, no lineup tools. */
+export const OtherTeam: Story = {
+  parameters: { route: '/gameday?week=9&team=3' },
+  beforeEach: () => mockFetch(routes([{ path: SCOREBOARD, body: scoreboardWithTeams }])),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('region', { name: 'Home: Gridiron Gang' })).toBeVisible()
+    await expect(canvas.getByRole('region', { name: 'Away: Waiver Wolves' })).toBeVisible()
+    await expect(canvas.getByRole('link', { name: 'Back to your matchup' })).toHaveAttribute('href', '/gameday?week=9')
+    await expect(canvas.queryByRole('heading', { name: 'Set your lineup' })).toBeNull()
+  },
+}
+
+export const OtherTeamPhone: Story = {
+  ...OtherTeam,
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  parameters: { route: '/gameday?week=9&team=3', viewport: { defaultViewport: 'mobile1' } },
+}

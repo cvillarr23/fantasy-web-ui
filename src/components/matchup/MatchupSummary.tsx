@@ -30,21 +30,29 @@ function TeamTotals({ team, label, align, counts }: { team: MatchupTeamInfo; lab
 }
 
 /** Both totals side by side, with the projected margin and an estimated win chance between them. */
-export function MatchupSummary({ ours, opponent, oursCounts, opponentCounts }: {
+export function MatchupSummary({ ours, opponent, oursCounts, opponentCounts, labels }: {
   ours: MatchupTeamInfo
   opponent: MatchupTeamInfo
   oursCounts?: SideCounts
   opponentCounts?: SideCounts
+  /** For another team's matchup, such as Home and Away. The margin and win chance are then the
+   * first team's, and say so. */
+  labels?: { ours: string; opponent: string }
 }) {
   const margin = projectedMargin(ours.projected, opponent.projected)
   const chance = displayWinChance(ours, margin)
+  const marginInfo = labels
+    ? `${ours.name}'s projected total minus ${opponent.name}'s. Positive means ${ours.name} is projected to win.`
+    : matchupGlossary.margin
   return (
     <section id="matchup-summary" className="matchup-summary" aria-label="Matchup summary">
-      <TeamTotals team={ours} label="Your team" align="start" counts={oursCounts} />
+      <TeamTotals team={ours} label={labels?.ours ?? 'Your team'} align="start" counts={oursCounts} />
       <div className="matchup-summary-middle">
-        <StatTile label="Projected margin" value={margin} info={matchupGlossary.margin} />
+        <StatTile label="Projected margin" value={margin} info={marginInfo} />
         <div className="matchup-win">
-          <div className="stat-tile-label">Win chance <InfoTip label="win chance">{matchupGlossary.winChance}</InfoTip></div>
+          <div className="stat-tile-label">
+            {labels ? `${ours.name} win chance` : 'Win chance'} <InfoTip label="win chance">{matchupGlossary.winChance}</InfoTip>
+          </div>
           <div className="matchup-win-value">{chance == null ? '—' : `~${chance}%`}</div>
           {chance != null && (
             <div className="matchup-win-bar" aria-hidden="true"><span style={{ width: `${chance}%` }} /></div>
@@ -52,7 +60,7 @@ export function MatchupSummary({ ours, opponent, oursCounts, opponentCounts }: {
           <div className="stat-tile-caption">{ours.win_probability == null ? 'Estimate from projected totals' : "ESPN's live win probability"}</div>
         </div>
       </div>
-      <TeamTotals team={opponent} label="Opponent" align="end" counts={opponentCounts} />
+      <TeamTotals team={opponent} label={labels?.opponent ?? 'Opponent'} align="end" counts={opponentCounts} />
     </section>
   )
 }

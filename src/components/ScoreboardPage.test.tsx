@@ -61,6 +61,16 @@ it('shows our matchup first, linked to the Matchup page', async () => {
   expect(league.queryByRole('link', { name: 'Open matchup' })).toBeNull()
 })
 
+it('links every other matchup to Gameday read-only, home team first, but not a bye', async () => {
+  start()
+  const league = within(await screen.findByRole('region', { name: /League Matchups/ }))
+  expect(league.getByRole('link', { name: 'Open matchup: Red Zone Raiders vs Pigskin Prophets' }).getAttribute('href'))
+    .toBe('/gameday?week=7&team=3')
+  expect(league.getAllByRole('link', { name: /^Open matchup: / })).toHaveLength(3)
+  const bye = league.getByRole('article', { name: 'Fourth and Forever: bye week' })
+  expect(within(bye).queryByRole('link')).toBeNull()
+})
+
 it('shows a dash, not 0.0, for a team that has not scored', async () => {
   start()
   const card = await screen.findByRole('article', { name: 'Blitz Brigade vs Sunday Scaries' })
