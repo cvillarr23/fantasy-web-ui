@@ -22,7 +22,7 @@ From top to bottom:
    A count of zero hides its pill, and "No lineup issues" shows when every count is zero. Selecting a pill scrolls to the rows it counts and highlights them for a moment; the shortfall pill opens **Roster deficits**. Margin, win chance and the bye crunch aren't repeated as pills because the summary and the bye banner show them.
 3. **The matchup summary.** Both teams' **Actual** and **Projected** points, the **projected margin** (your projected total minus the opponent's) and the [win chance](./glossary.md#win-chance). Each team also shows how many starters are playing, yet to play or on bye.
 4. **Your lineup beside the opponent's starters.** The opponent column stays in view as you scroll. Narrower screens show one column at a time, with a **Your lineup | Opponent** switch.
-5. **Live feed and games** and **Roster deficits**, both collapsed. The live feed and games appear only when you have an opponent.
+5. **Live feed and games** and **Roster deficits**, both collapsed. Each of your position tiles in Roster deficits counts players rostered against starters required, and adds a line for players who can't play in the selected week, for example "1 out · 1 IR · 2 on bye this week". A position is short only when you roster fewer players than it needs. The live feed and games appear only when you have an opponent.
 
 ### Your lineup
 

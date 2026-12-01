@@ -16,7 +16,7 @@ import { ByeCrunchBanner } from './ByeCrunchBanner'
 import { LineupEditor } from './LineupEditor'
 import { LineupSummaryPills, type LineupJumpTarget } from './LineupSummaryPills'
 import { buildSuggestions } from './lineupSuggestions'
-import { injuredStarterCount, positionShortfalls } from './lineupSummary'
+import { injuredStarterCount, positionShortfalls, unavailableByPosition } from './lineupSummary'
 import { RosterDeficitsGrid } from './RosterDeficitsGrid'
 import { PageSkeleton, SkeletonRegion } from './skeletons'
 import { LeagueNotConfigured } from './ui/LeagueNotConfigured'
@@ -320,6 +320,7 @@ export function GamedayPage() {
             myTeamId={config.team_id}
             loading={deficitsLoading}
             updating={deficitsQuery.isPlaceholderData}
+            unavailable={roster && validWeek ? unavailableByPosition(roster, weekValue) : undefined}
           />
         )}
       </details>

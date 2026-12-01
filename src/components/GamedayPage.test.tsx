@@ -125,6 +125,8 @@ it('opens the collapsed deficits panel when its pill is clicked', async () => {
   const panel = screen.getByText('Roster deficits', { selector: 'summary' }).closest('details') as HTMLDetailsElement
   expect(panel.open).toBe(true)
   expect(await screen.findByText('Your positions')).toBeTruthy()
+  // Both fixture backs are on bye in week 9; the tile says so without changing the count.
+  expect(await screen.findByText('2 on bye this week')).toBeTruthy()
 })
 
 it('shows the bye-crunch alert inside the lineup section with inline fixes', async () => {
