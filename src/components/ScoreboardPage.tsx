@@ -125,7 +125,7 @@ export function ScoreboardPage() {
               </h2>
               <div className="scoreboard-grid">
                 {others.map((matchup, index) => (
-                  <ScoreboardCard key={matchup.home?.team_id ?? matchup.away?.team_id ?? index} matchup={matchup} status={status} />
+                  <ScoreboardCard key={matchup.home?.team_id ?? matchup.away?.team_id ?? index} matchup={matchup} status={status} week={shownWeek} />
                 ))}
               </div>
             </section>

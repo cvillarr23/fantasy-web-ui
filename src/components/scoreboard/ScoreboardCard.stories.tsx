@@ -7,7 +7,7 @@ const [raiders, ours, blitz, turtles, bye] = scoreboardFixture().matchups
 
 const meta = {
   title: 'Scoreboard/Card', component: ScoreboardCard,
-  args: { matchup: raiders, status: 'live' },
+  args: { matchup: raiders, status: 'live', week: 7 },
   decorators: [Story => <div style={{ maxWidth: 380 }}><Story /></div>],
 } satisfies Meta<typeof ScoreboardCard>
 export default meta
@@ -21,6 +21,9 @@ export const InProgress: Story = {
     await expect(canvas.getByText(/54% to win/)).toBeVisible()
     // No starter counts from the pipeline, so no summary line.
     await expect(canvas.queryByText(/yet to play/)).toBeNull()
+    // Another team's matchup opens read-only on Gameday, home team first.
+    await expect(canvas.getByRole('link', { name: `Open matchup: ${raiders.home!.name} vs ${raiders.away!.name}` }))
+      .toHaveAttribute('href', `/gameday?week=7&team=${raiders.home!.team_id}`)
   },
 }
 /** The pipeline sends starter counts, so each side gets a summary line. */

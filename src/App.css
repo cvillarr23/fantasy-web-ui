@@ -2222,3 +2222,18 @@ a.game-tile-link:hover { border-color: var(--accent); }
   cursor: pointer;
 }
 .feed-show:hover { text-decoration: underline; }
+
+/* Another team's matchup on Gameday: says it's read-only and links back to ours. */
+.gameday-team-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 12px 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.scoreboard-card-open { align-self: flex-end; margin-top: 6px; }

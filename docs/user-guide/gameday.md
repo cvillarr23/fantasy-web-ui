@@ -52,6 +52,14 @@ The **games panel** has one tile per NFL game with a starter from either team, w
 
 While any player in the matchup has a game in progress, the page refreshes every 30 seconds. It stops when no game is in progress or the browser tab is hidden.
 
+## Can I see another team's matchup?
+
+Yes, read-only. **Open matchup** on any card in [Scoreboard](./scoreboard.md)'s league list opens `/gameday?week=N&team=ID`. It shows:
+- both teams' totals, starters and benches, labelled **Home** and **Away**
+- the projected margin and win chance from the first team's side
+
+It has no lineup editor, lineup checks, live feed or roster deficits, because those are about your team, and nothing on it changes a lineup. **Back to your matchup** returns to your own Gameday for the same week. Your own team id in `team` opens your normal page. A team with a bye, or an id that isn't in the league that week, gets a message instead of an error.
+
 ## How do I change my lineup?
 
 1. Drag a bench player onto a starting slot, or select **Start …** on a suggested move.
@@ -65,7 +73,7 @@ Only a bench player can be dragged onto a starting slot. IR players have to be a
 | Endpoint | Purpose |
 |---|---|
 | `GET /v1/matchup/roster` | Your roster for the selected week (works on a bye) |
-| `GET /v1/matchup` | Both teams, with actual and projected points and live game data. A `404` means no opponent |
+| `GET /v1/matchup` | Both teams, with actual and projected points and live game data. A `404` means no opponent. With `team_id`, another team's matchup |
 | `GET /v1/matchup/scoreboard` | Only after a `404`, to tell a bye week from a week with no games |
 | `GET /v1/matchup/feed` | Plays and news for the live feed |
 | `GET /v1/roster/deficits` | Roster deficits and the shortfall pill |

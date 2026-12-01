@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { queryClient } from '../api/queryClient'
 import { SegmentedControl, Skeleton } from '@mantine/core'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import type { FeedItem, MatchupResponse, MatchupTeamSide } from '../api/types'
 import {
   lineupRosterQuery, matchupFeedQuery, matchupQuery, rosterDeficitsQuery, scoreboardQuery,
@@ -20,6 +20,8 @@ import { buildSuggestions } from './lineupSuggestions'
 import { injuredStarterCount, positionShortfalls, unavailableByPosition } from './lineupSummary'
 import { RosterDeficitsGrid } from './RosterDeficitsGrid'
 import { PageSkeleton, SkeletonRegion } from './skeletons'
+import { RailSkeleton, SummarySkeleton } from './gamedaySkeletons'
+import { GamedayTeamView } from './GamedayTeamView'
 import { LeagueNotConfigured } from './ui/LeagueNotConfigured'
 import { PageHeader } from './ui/PageHeader'
 import { EmptyState } from './ui/EmptyState'
@@ -76,45 +78,18 @@ function flash(elements: Element[]) {
   }, FLASH_MS)
 }
 
-function SummarySkeleton() {
-  return (
-    <SkeletonRegion label="Loading matchup">
-      <div className="matchup-summary">
-        {[0, 1].map((i) => (
-          <div key={i} className="matchup-summary-team">
-            <Skeleton height={40} width={40} radius={6} />
-            <div>
-              <Skeleton height={12} width={72} mb={6} />
-              <Skeleton height={20} width={140} mb={6} />
-              <Skeleton height={28} width={120} />
-            </div>
-          </div>
-        ))}
-      </div>
-    </SkeletonRegion>
-  )
-}
-
-function RailSkeleton() {
-  return (
-    <SkeletonRegion label="Loading opponent">
-      <section className="matchup-team-card">
-        <header className="matchup-team-header">
-          <Skeleton height={40} width={40} radius={6} />
-          <div>
-            <div className="matchup-team-label">Opponent</div>
-            <Skeleton height={20} width={140} mt={4} />
-          </div>
-        </header>
-        {Array.from({ length: 9 }, (_, i) => <Skeleton key={i} height={18} my={12} />)}
-      </section>
-    </SkeletonRegion>
-  )
+/** Gameday. `?team=ID` for another team opens that team's matchup read-only; our own id, or
+ * none, is our page. */
+export function GamedayPage() {
+  const [params] = useSearchParams()
+  const { config } = useDraftConfig()
+  const team = params.get('team')
+  return team && team !== config.team_id ? <GamedayTeamView teamId={team} /> : <OurGameday />
 }
 
 /** This week for our team: the matchup summary, our lineup editor beside the opponent's
  * starters, then the live feed and roster depth. Replaces the Lineup and Matchup pages. */
-export function GamedayPage() {
+function OurGameday() {
   const { config, loading: configLoading } = useDraftConfig()
   const isConfigured = Boolean(config.league_id && config.team_id)
 

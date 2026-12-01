@@ -357,8 +357,10 @@ export function getWaiverFreeAgents({ season, week, position, q, sort, limit, of
 
 // Live ESPN fetch (see matchup_service.py) - no historical data, always "this week as ESPN
 // sees it right now". 404s on a bye week or before the season/matchup exists.
-export function getMatchup(season: number, week: number): Promise<MatchupResponse> {
+export function getMatchup(season: number, week: number, teamId?: string): Promise<MatchupResponse> {
   const params = new URLSearchParams({ season: String(season), week: String(week) })
+  // Another team's matchup (core#475): that team is `our_team`. A 404 for an unknown id.
+  if (teamId) params.set('team_id', teamId)
   return request(`/v1/matchup?${params}`)
 }
 
