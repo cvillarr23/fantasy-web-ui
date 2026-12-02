@@ -16,8 +16,8 @@ import { RosterQuickActions } from './RosterQuickActions'
 import { irMoveIdempotencyKey, irMoveInstruction, irSwapCandidates, irSwapIdempotencyKey, irSwapInstructions } from './irMoves'
 import { lineupSections } from './lineupSections'
 import {
-  baselinePlacement, hintStep, lineupInstructions, replaySteps, sameSpot, slotLabel, stagedChanges,
-  startingSlots, occupantOf, type MoveTarget, type Placement, type StagedChange, type StartingSlot, type Step,
+  applyMove, baselinePlacement, dragMove, hintStep, lineupInstructions, replaySteps, sameSpot, slotLabel, stagedChanges, stepBetween,
+  startingSlots, occupantOf, type MoveIntent, type MoveTarget, type Placement, type Spot, type StagedChange, type StartingSlot, type Step,
 } from './lineupModel'
 import { lineupIssues, type LineupIssue } from './lineupValidation'
 import { LineupSuggestionPanel, LineupSuggestionPanelSkeleton } from './LineupSuggestionPanel'
@@ -522,24 +522,23 @@ const collision: CollisionDetection = (args) => {
   return [...hits].sort((a, b) => rank(a.id) - rank(b.id))
 }
 
-const DRAFT_VERSION = 2
+const DRAFT_VERSION = 3
 
-function isTarget(value: unknown): value is MoveTarget {
+function isSpot(value: unknown): value is Spot {
   if (!value || typeof value !== 'object') return false
-  const target = value as Record<string, unknown>
-  if (typeof target.player === 'string') return true
-  if (target.zone === 'bench' || target.zone === 'ir') return true
-  return target.zone === 'starter' && typeof target.slot === 'string'
+  const spot = value as Record<string, unknown>
+  if (spot.zone === 'bench' || spot.zone === 'ir') return true
+  return spot.zone === 'starter' && typeof spot.slot === 'string'
 }
 
 /** Saved steps, or null for a draft this version can't read (including the swap list that
- * drafts held before free moves). */
+ * drafts held before free moves, and the relative steps of earlier free-move drafts). */
 function parseDraft(raw: unknown): Step[] | null {
   if (!raw || typeof raw !== 'object' || (raw as { version?: unknown }).version !== DRAFT_VERSION) return null
   const steps = (raw as { steps?: unknown }).steps
   if (!Array.isArray(steps)) return null
   return steps.filter((step): step is Step => Array.isArray(step) && step.length > 0
-    && step.every((move) => move && typeof move.player === 'string' && isTarget(move.to)))
+    && step.every((move) => move && typeof move.player === 'string' && isSpot(move.to)))
 }
 
 /** The staged lineup and everything checked against it, derived fresh on every render. */
@@ -553,7 +552,7 @@ function deriveLineup(
   const baseline = baselinePlacement(roster, slots)
   const players: Record<string, LineupPlayerLine> = {}
   for (const line of [...roster.starters, ...roster.bench]) players[line.player_id] = line
-  const { placement } = replaySteps(baseline, steps)
+  const { placement } = replaySteps(baseline, steps, slots)
   const changes = stagedChanges(baseline, placement, players, slots)
   const sections = lineupSections(roster)
   const issues = lineupIssues(slots, baseline, placement, players, sections, gameStarted)
@@ -583,6 +582,9 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   // Only identifiers survive navigation; player details come from the fresh roster.
   const draftKey = `fantasy.lineup-draft:${config.league_id}:${config.team_id}:${config.season}:${week}`
   const [steps, setSteps] = useState<Step[]>([])
+  // The latest steps for code that runs after an await, such as a submit that comes back while
+  // more moves were staged.
+  const stepsRef = useRef<Step[]>([])
   const [draftNotice, setDraftNotice] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
   const [moveNotice, setMoveNotice] = useState<string | null>(null)
@@ -626,6 +628,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   }, [picked])
 
   function saveSteps(next: Step[]) {
+    stepsRef.current = next
     setSteps(next)
     setLiveChangeConfirmed(false)
     try {
@@ -653,6 +656,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   // writes back to storage and would otherwise drop moves that are still valid.
   const rosterSettled = !rosterQuery.isPlaceholderData && !rosterQuery.isFetching
   useEffect(() => {
+    stepsRef.current = []
     setSteps([])
     setPicked(null)
     const fresh = rosterQuery.data
@@ -665,33 +669,43 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
       // An older draft (a list of swaps) can't be read back, so it counts as removed.
       const savedCount = saved?.length ?? (Array.isArray(parsed) ? parsed.length : 0)
       const slots = startingSlots(fresh)
-      const { applied } = replaySteps(baselinePlacement(fresh, slots), saved ?? [])
+      const { applied } = replaySteps(baselinePlacement(fresh, slots), saved ?? [], slots)
       setDraftNotice(applied.length !== savedCount)
       saveSteps(applied)
     } catch { /* Ignore unavailable or corrupt draft storage. */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rosterQuery.data, rosterSettled, draftKey])
 
-  /** Stages a step unless it would move a player who can't be moved. Putting a player back
-   * where ESPN has him is always allowed, so Undo works even after kickoff. */
-  function stage(step: Step | null) {
+  /** Stages moves as one step, unless one would move a player who can't be moved or names a
+   * slot the lineup doesn't have. Putting a player back where ESPN has him is always allowed,
+   * so Undo works even after kickoff. Returns whether anything was staged. */
+  function stage(moves: MoveIntent[] | null): boolean {
     setPicked(null)
-    if (!lineup || !step?.length) return
-    const { placement, baseline, players } = lineup
-    const next = replaySteps(placement, [step]).placement
-    if (next === placement) return
+    if (!lineup || !moves?.length) return false
+    const { placement, baseline, players, slots } = lineup
+    const keys = new Set(slots.map((slot) => slot.key))
+    let next = placement
+    for (const { player, to } of moves) {
+      if ('zone' in to && to.zone === 'starter' && !keys.has(to.slot)) {
+        setMoveNotice("That move names a lineup slot your league doesn't have any more, so it wasn't staged.")
+        return false
+      }
+      next = applyMove(next, player, to) ?? next
+    }
+    if (next === placement) return false
     for (const id of Object.keys(next)) {
       const newlyMoved = !sameSpot(baseline[id], next[id]) && sameSpot(baseline[id], placement[id])
       if (!newlyMoved) continue
       const lock = locks.get(id)
-      if (lock) { setMoveNotice(lock); return }
+      if (lock) { setMoveNotice(lock); return false }
       if (!players[id]?.espn_id) {
         setMoveNotice(`${players[id]?.name ?? 'This player'} has no ESPN id in our crosswalk. Make this change in ESPN directly.`)
-        return
+        return false
       }
     }
     setMoveNotice(null)
-    saveSteps([...steps, step])
+    saveSteps([...stepsRef.current, stepBetween(placement, next)])
+    return true
   }
 
   // Applies a hint as the optimizer planned it; the buttons are hidden when it can't be.
@@ -702,10 +716,8 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   }
 
   function handleDragEnd(event: DragEndEvent) {
-    const player = String(event.active.id)
-    const target = event.over?.data.current?.target as MoveTarget | undefined
-    if (!target || ('player' in target && target.player === player)) return
-    stage([{ player, to: target }])
+    const move = dragMove(event.active.id, event.over?.data.current?.target as MoveTarget | undefined)
+    if (move) stage([move])
   }
 
   /** A tap or Enter on a card: pick the player, put him back, or move the picked one here. */
@@ -783,12 +795,14 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   async function submitMoves() {
     if (!lineup || errors.length > 0) return
     const count = lineup.changes.length
+    const sent = stepsRef.current
     try {
       const accepted = await submitMutation.mutateAsync(lineup.changes)
       submissionAttempt.current = null
       setTrackingId(accepted.tracking_id)
       showToast('success', `Queued ${count} lineup ${count === 1 ? 'move' : 'moves'}. Waiting for verification.`)
-      saveSteps([])
+      // Moves staged while the submit was in flight stay staged.
+      saveSteps(stepsRef.current.filter((step) => !sent.includes(step)))
       void queryClient.invalidateQueries({ queryKey: rosterOptions.queryKey })
     } catch (err) {
       showToast('error', `Failed to submit lineup moves: ${String(err)}`)
@@ -823,6 +837,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
       : null
     let disabledReason: string | null = null
     if (!canSubmit) disabledReason = 'Return to the current week to submit IR moves.'
+    else if (locks.has(line.player_id)) disabledReason = locks.get(line.player_id)!
     else if (!line.espn_id) disabledReason = 'No ESPN id in our crosswalk. Make this move in ESPN.'
     else if (moving && blocked) disabledReason = 'Activate your IR player first. ESPN rejects other moves until then.'
     else if (loading) disabledReason = 'Refreshing your roster.'
@@ -846,7 +861,10 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   const irMoving = irTarget?.ir_suggestion?.action === 'move_to_ir'
   // Unsynced slot counts leave capacity unknown, so the activation goes alone as before.
   const activationNeedsSwap = !irMoving && sections.benchCapacity !== null && sections.openBench === 0
-  const irSwapOptions = activationNeedsSwap ? irSwapCandidates(sections.bench) : []
+  // A locked player can't take the IR spot either.
+  const irSwapOptions = activationNeedsSwap
+    ? irSwapCandidates(sections.bench).filter((line) => !locks.has(line.player_id))
+    : []
   const irSwapPartner = irSwapOptions.find((line) => line.player_id === irSwapPartnerId) ?? null
   const irConfirmBlocked = activationNeedsSwap && !irSwapPartner
 

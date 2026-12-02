@@ -21,11 +21,30 @@ export type Placement = Record<string, Spot>
 
 export type MoveTarget = Spot | { player: string }
 
+/** A move as the editor receives it: a player and where he was dropped or tapped. */
+export type MoveIntent = { player: string; to: MoveTarget }
+
+/** The move a drag asks for, or null when it was dropped nowhere or onto himself. */
+export function dragMove(activeId: string | number, target: MoveTarget | undefined): MoveIntent | null {
+  const player = String(activeId)
+  if (!target || ('player' in target && target.player === player)) return null
+  return { player, to: target }
+}
+
 const RESERVE_SLOTS = new Set(['BE', 'BENCH', 'IR'])
 
 /** How a slot reads on screen: ESPN calls the flex slot RB/WR/TE. */
 export function slotLabel(label: string): string {
   return label === 'RB/WR/TE' ? 'FLEX' : label
+}
+
+// The starting slot names the worker can address (its lineup_slots.json). ESPN's other flex
+// slots (OP, RB/WR, WR/TE) have no mapping there, so moves into them can't be sent.
+const TRIGGER_SLOTS = new Set(['QB', 'RB', 'WR', 'TE', 'FLEX', 'D/ST', 'DST', 'K'])
+
+/** Whether the lineup trigger can move a player into this starting slot. */
+export function canSendToSlot(label: string): boolean {
+  return TRIGGER_SLOTS.has(slotLabel(label))
 }
 
 /** The slot name the lineup trigger takes. The worker maps FLEX, not ESPN's RB/WR/TE label. */
@@ -159,32 +178,53 @@ export function lineupInstructions(changes: StagedChange[], slots: StartingSlot[
   })
 }
 
-/** One user action: a drag, a tap-to-move, an Undo on a review line, or a suggested move,
- * which may shift several players. Undo last move takes back a whole step. */
+/** One user action, saved as where each player it moved ends up: a drag, a tap-to-move, an
+ * Undo on a review line, or a suggested move, which may shift several players. Undo last move
+ * takes back a whole step. End spots rather than "trade with Y" keep a saved step meaning the
+ * same thing after the roster changes underneath it. */
 export interface StepMove {
   player: string
-  to: MoveTarget
+  to: Spot
 }
 export type Step = StepMove[]
 
-function applyStep(placement: Placement, step: Step): Placement | null {
+/** The step that turns one placement into another: every player whose spot changed. */
+export function stepBetween(before: Placement, after: Placement): Step {
+  return Object.keys(after)
+    .filter((id) => !sameSpot(before[id], after[id]))
+    .map((id) => ({ player: id, to: after[id] }))
+}
+
+/** Applies a step relative to the placement, or returns null when it doesn't apply: a player or
+ * a starting slot it names is gone, or it can't put everyone where it says. */
+function applyStep(placement: Placement, step: Step, slots: StartingSlot[]): Placement | null {
+  const keys = new Set(slots.map((slot) => slot.key))
   let next = placement
   for (const { player, to } of step) {
+    if (!next[player] || (to.zone === 'starter' && !keys.has(to.slot))) return null
+    if (sameSpot(next[player], to)) continue
     const moved = applyMove(next, player, to)
     if (!moved) return null
     next = moved
   }
-  return next
+  return step.every(({ player, to }) => sameSpot(next[player], to)) ? next : null
 }
 
-/** The staged placement: the steps replayed on ESPN's lineup. A step that no longer applies
- * (a player left the roster, or is already where it would put them) is skipped whole and left
- * out of `applied`, so a changed roster prunes it instead of half-applying it. */
-export function replaySteps(baseline: Placement, steps: Step[]): { placement: Placement; applied: Step[] } {
+/** Whether every player a step moves is already where it puts them. */
+export function stepSatisfied(placement: Placement, step: Step): boolean {
+  return step.every(({ player, to }) => sameSpot(placement[player], to))
+}
+
+/** The staged placement: the steps replayed on ESPN's lineup. A step that no longer applies, or
+ * that ESPN's lineup already matches (the same move made in the ESPN app), is skipped whole
+ * and left out of `applied`, so a changed roster prunes it instead of half-applying it or
+ * staging its reverse. */
+export function replaySteps(baseline: Placement, steps: Step[], slots: StartingSlot[]): { placement: Placement; applied: Step[] } {
   let placement = baseline
   const applied: Step[] = []
   for (const step of steps) {
-    const next = applyStep(placement, step)
+    if (stepSatisfied(placement, step)) continue
+    const next = applyStep(placement, step, slots)
     if (!next) continue
     placement = next
     applied.push(step)
@@ -211,18 +251,12 @@ export function hintStep(
   placement: Placement,
   slots: StartingSlot[],
 ): Step | null {
-  const step: Step = []
   let current = placement
   for (const move of plan.moves) {
     const slot = slotNamed(current, slots, move.slot, drop.player_id)
     if (!slot) return null
-    const to: Spot = { zone: 'starter', slot: slot.key }
-    const next = applyMove(current, move.player.player_id, to)
-    if (!next) continue
-    step.push({ player: move.player.player_id, to })
-    current = next
+    current = applyMove(current, move.player.player_id, { zone: 'starter', slot: slot.key }) ?? current
   }
-  if (!applyMove(current, add.player_id, { player: drop.player_id })) return null
-  step.push({ player: add.player_id, to: { player: drop.player_id } })
-  return step
+  const next = applyMove(current, add.player_id, { player: drop.player_id })
+  return next ? stepBetween(placement, next) : null
 }

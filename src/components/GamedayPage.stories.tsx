@@ -103,8 +103,11 @@ export const TapToMove: Story = {
 
 // A staged lineup with two problems: a RB in the WR slot and a healthy receiver on IR.
 const invalidDraft = () => sessionStorage.setItem('fantasy.lineup-draft:123:7:2026:9', JSON.stringify({
-  version: 2,
-  steps: [[{ player: 'rb2', to: { player: 'wr' } }], [{ player: 'wr2', to: { zone: 'ir' } }]],
+  version: 3,
+  steps: [
+    [{ player: 'rb2', to: { zone: 'starter', slot: 'WR#0' } }, { player: 'wr', to: { zone: 'bench' } }],
+    [{ player: 'wr2', to: { zone: 'ir' } }],
+  ],
 }))
 
 /** Moves that break a rule show on their rows, in a pill and above Submit, which stays off. */

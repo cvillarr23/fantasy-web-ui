@@ -6,6 +6,7 @@ import { queryClient } from '../api/queryClient'
 import { CONFIG_STORAGE_KEY } from '../hooks/useDraftConfig'
 import { renderForTest } from './jobs/renderForTest'
 import { LineupEditor, type LineupStatus } from './LineupEditor'
+import { dragMove } from './lineupModel'
 import { lineupConfig, lineupPlayer } from './lineupFixtures'
 
 vi.mock('../api/client', async (importOriginal) => ({
@@ -145,4 +146,53 @@ it('submits the end state, one entry per moved player, with FLEX for the flex sl
     { kind: 'move', player_id: 'espn-flex', player_name: 'Flex Back', slot: 'BENCH' },
   ], expect.any(String)))
   expect(await screen.findByText(/Queued 2 lineup moves/)).toBeTruthy()
+})
+
+it('turns a drag into a move, ignoring a drop on nothing or on the dragged player', () => {
+  expect(dragMove('rb2', { player: 'rb' })).toEqual({ player: 'rb2', to: { player: 'rb' } })
+  expect(dragMove('rb', { zone: 'bench' })).toEqual({ player: 'rb', to: { zone: 'bench' } })
+  expect(dragMove('rb', { zone: 'starter', slot: 'RB/WR/TE#0' })).toEqual({ player: 'rb', to: { zone: 'starter', slot: 'RB/WR/TE#0' } })
+  expect(dragMove('rb', undefined)).toBeNull()
+  expect(dragMove('rb', { player: 'rb' })).toBeNull()
+})
+
+it('blocks two starters trading the RB and FLEX slots, which the worker can\'t order', async () => {
+  start()
+  fireEvent.click(await cardOf('Starting Back'))
+  fireEvent.click(await cardOf('Flex Back'))
+  expect(screen.getByRole('group', { name: '1 lineup problem' }).textContent)
+    .toMatch(/Starting Back and Flex Back can't trade the RB and FLEX slots in one submit/)
+  expect(submit().disabled).toBe(true)
+})
+
+it('keeps moves staged while a submit was in flight, and clears only the submitted ones', async () => {
+  let answer: (value: { status: 'accepted'; tracking_id: string }) => void = () => {}
+  vi.mocked(triggerLineupSwap).mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+  start()
+  fireEvent.click(await cardOf('Bench Receiver'))
+  fireEvent.click(await cardOf('Flex Back'))
+  fireEvent.click(confirm())
+  fireEvent.click(submit())
+  await waitFor(() => expect(triggerLineupSwap).toHaveBeenCalled())
+  // Staged while the first submit is waiting for an answer.
+  fireEvent.click(await cardOf('Bench Back'))
+  fireEvent.click(await cardOf('Starting Back'))
+  answer({ status: 'accepted', tracking_id: 'lineup-1' })
+  await screen.findByText(/Queued 2 lineup moves/)
+  const list = within(review()!)
+  expect(list.getByText('Start Bench Back at RB')).toBeTruthy()
+  expect(list.queryByText('Start Bench Receiver at FLEX')).toBeNull()
+})
+
+it('locks the direct IR action for a player whose game has started', async () => {
+  vi.mocked(getLineupRoster).mockResolvedValue({
+    ...roster,
+    starters: roster.starters.map((line) => line.player_id === 'live'
+      ? { ...line, injury_status: 'OUT', ir_suggestion: { action: 'move_to_ir', reason: 'Out this week.' } }
+      : line),
+  })
+  start()
+  await waitFor(() => expect(getLivePlayers).toHaveBeenCalled())
+  // The disabled button is re-rendered inside a tooltip wrapper, so it is looked up each time.
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Move Playing End to IR' }) as HTMLButtonElement).disabled).toBe(true))
 })

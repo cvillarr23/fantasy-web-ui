@@ -219,21 +219,17 @@ it('stages a chain hint as one step and submits each moved player once', async (
   ])
 })
 
-it('restores a chain after a reload and takes it back whole with Undo last move', async () => {
-  vi.mocked(getLineupRoster).mockResolvedValue({
-    ...chainRoster(),
-    // A healthy player on IR is a problem, which shows Undo last move.
-    bench: [...chainRoster().bench, player('Stash', 'IR')],
-  })
+it('restores a chain after a reload, and Undo on one line puts only that player back', async () => {
+  vi.mocked(getLineupRoster).mockResolvedValue(chainRoster())
   const first = start('/gameday?week=5')
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
   await screen.findByText('Move Pollard from FLEX to RB')
   first.unmount()
   start('/gameday?week=5')
   expect(await screen.findByText('Move Pollard from FLEX to RB')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Undo last move' }))
-  await waitFor(() => expect(screen.queryByText(/Move Pollard/)).toBeNull())
-  expect(screen.queryByText('Bench Brown')).toBeNull()
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo: Start Strange at FLEX' }))
+  await waitFor(() => expect(screen.queryByText('Start Strange at FLEX')).toBeNull())
+  expect(screen.getByText('Move Pollard from FLEX to RB')).toBeTruthy()
 })
 
 it('applies a later hint on top of a staged chain', async () => {
@@ -257,7 +253,7 @@ it('drops a draft saved before free moves and says so', async () => {
 })
 
 it('drops a saved move whose player left the roster and says so', async () => {
-  sessionStorage.setItem(key, JSON.stringify({ version: 2, steps: [[{ player: 'Gone', to: { player: 'Starter' } }]] }))
+  sessionStorage.setItem(key, JSON.stringify({ version: 3, steps: [[{ player: 'Gone', to: { zone: 'starter', slot: 'RB#0' } }]] }))
   start('/gameday?week=5')
   expect(await screen.findByText(/Some staged moves were removed/)).toBeTruthy()
 })

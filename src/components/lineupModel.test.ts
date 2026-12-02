@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { LineupRosterResponse } from '../api/types'
 import {
-  applyMove, baselinePlacement, hintStep, lineupInstructions, replaySteps, stagedChanges, startingSlots,
-  type Placement,
+  applyMove, baselinePlacement, hintStep, lineupInstructions, replaySteps, stagedChanges, startingSlots, stepBetween,
+  type Placement, type Step,
 } from './lineupModel'
 import { lineupPlayer } from './lineupFixtures'
 
@@ -116,14 +116,51 @@ describe('stagedChanges and lineupInstructions', () => {
 })
 
 describe('replaySteps', () => {
-  it('skips a step that no longer applies instead of half-applying it', () => {
-    const { baseline } = setup()
-    const { applied, placement } = replaySteps(baseline, [
-      [{ player: 'gone', to: { zone: 'bench' } }],
-      [{ player: 'rb3', to: { player: 'rb1' } }],
-    ])
-    expect(applied).toHaveLength(1)
+  const swap: Step = [{ player: 'rb3', to: { zone: 'starter', slot: 'RB#0' } }, { player: 'rb1', to: { zone: 'bench' } }]
+
+  it('replays a step saved as end spots', () => {
+    const { slots, baseline } = setup()
+    const { applied, placement } = replaySteps(baseline, [swap], slots)
+    expect(applied).toEqual([swap])
     expect(placement.rb3).toEqual({ zone: 'starter', slot: 'RB#0' })
+    expect(placement.rb1).toEqual({ zone: 'bench' })
+  })
+
+  it('skips a step that no longer applies instead of half-applying it', () => {
+    const { slots, baseline } = setup()
+    const { applied } = replaySteps(baseline, [[{ player: 'gone', to: { zone: 'bench' } }], swap], slots)
+    expect(applied).toEqual([swap])
+  })
+
+  it('drops a step ESPN already matches instead of staging its reverse', () => {
+    // The same swap made in the ESPN app, then the roster reloaded.
+    const r = roster()
+    const done: LineupRosterResponse = {
+      ...r,
+      starters: r.starters.map((line) => (line.player_id === 'rb1' ? { ...r.bench[0], slot: 'RB' } : line)),
+      bench: [{ ...r.starters[0], slot: 'BE' }, ...r.bench.slice(1)],
+    }
+    const slots = startingSlots(done)
+    const baseline = baselinePlacement(done, slots)
+    const { applied, placement } = replaySteps(baseline, [swap], slots)
+    expect(applied).toEqual([])
+    expect(placement).toEqual(baseline)
+  })
+
+  it('drops a step naming a starting slot the league no longer fields', () => {
+    const { slots, baseline } = setup()
+    const { applied } = replaySteps(baseline, [[{ player: 'rb3', to: { zone: 'starter', slot: 'OP#0' } }]], slots)
+    expect(applied).toEqual([])
+  })
+})
+
+describe('stepBetween', () => {
+  it('records where each moved player ends up', () => {
+    const { baseline } = setup()
+    expect(stepBetween(baseline, applyMove(baseline, 'rb3', { player: 'rb1' })!)).toEqual([
+      { player: 'rb1', to: { zone: 'bench' } },
+      { player: 'rb3', to: { zone: 'starter', slot: 'RB#0' } },
+    ])
   })
 })
 
@@ -133,7 +170,7 @@ describe('hintStep', () => {
     // Bench the WR and start the TE in FLEX, moving the flex WR into the WR slot.
     const step = hintStep({ moves: [{ player: players.flex, slot: 'WR' }] }, players.wr1, players.te, baseline, slots)
     expect(step).not.toBeNull()
-    const { placement } = replaySteps(baseline, [step!])
+    const { placement } = replaySteps(baseline, [step!], slots)
     expect(changes(placement).map((change) => change.text)).toEqual([
       'Start Bench End at FLEX', 'Move Flex Receiver from FLEX to WR', 'Bench First Receiver',
     ])
@@ -142,7 +179,7 @@ describe('hintStep', () => {
   it('stages a plain hint as the add trading places with the dropped starter', () => {
     const { slots, baseline, players, changes } = setup()
     const step = hintStep({ moves: [] }, players.rb1, players.rb3, baseline, slots)!
-    expect(changes(replaySteps(baseline, [step]).placement).map((change) => change.text))
+    expect(changes(replaySteps(baseline, [step], slots).placement).map((change) => change.text))
       .toEqual(['Start Bench Back at RB', 'Bench First Back'])
   })
 })

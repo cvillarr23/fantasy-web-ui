@@ -131,7 +131,9 @@ it('lineup and waivers share one roster-deficits read for the same week', async 
 it('switching weeks never prunes the other week\'s staged moves against the wrong roster', async () => {
   // Week 6's move is valid only against week 6's roster.
   const week6Key = 'fantasy.lineup-draft:123:8:2026:6'
-  const saved = JSON.stringify({ version: 2, steps: [[{ player: 'SixBench', to: { player: 'Six' } }]] })
+  const saved = JSON.stringify({ version: 3, steps: [[
+    { player: 'SixBench', to: { zone: 'starter', slot: 'RB#0' } }, { player: 'Six', to: { zone: 'bench' } },
+  ]] })
   sessionStorage.setItem(week6Key, saved)
   let resolveWeek6: (value: { starters: LineupPlayerLine[]; bench: LineupPlayerLine[] }) => void = () => {}
   vi.mocked(getLineupRoster).mockImplementation((_season, week) =>

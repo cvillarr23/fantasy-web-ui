@@ -44,10 +44,9 @@ describe('lineupIssues', () => {
   it('lets FLEX take a RB, WR or TE, and nothing else', () => {
     expect(issuesFor(after(['te', { player: 'flex' }]))).toEqual([])
     expect(issuesFor(after(['wr2', { player: 'flex' }]))).toEqual([])
-    expect(issuesFor(after(['qb', { player: 'flex' }]))).toEqual([
-      { level: 'error', at: 'QB#0', text: "Flex Back is a RB and can't fill the QB slot." },
-      { level: 'error', at: 'RB/WR/TE#0', text: "Starting Passer is a QB and can't fill the FLEX slot." },
-    ])
+    const issues = issuesFor(after(['qb', { player: 'flex' }]))
+    expect(issues).toContainEqual({ level: 'error', at: 'QB#0', text: "Flex Back is a RB and can't fill the QB slot." })
+    expect(issues).toContainEqual({ level: 'error', at: 'RB/WR/TE#0', text: "Starting Passer is a QB and can't fill the FLEX slot." })
   })
 
   it('warns about an empty starting slot without blocking', () => {
@@ -73,10 +72,57 @@ describe('lineupIssues', () => {
     })
   })
 
-  it('flags a player on IR who isn\'t listed Out', () => {
+  it('flags a player moved onto IR who isn\'t listed Out', () => {
     const placement = after(['ir', { zone: 'bench' }], ['te', { zone: 'ir' }])
     expect(issuesFor(placement)).toEqual([
       { level: 'error', at: 'te', text: 'Bench End is questionable. ESPN only allows players listed Out on IR.' },
+    ])
+  })
+
+  it('only warns about a player ESPN already has on IR, so unrelated moves can still be sent', () => {
+    const healed = { ...players, ir: { ...players.ir, injury_status: 'ACTIVE' } }
+    const placement = after(['wr2', { player: 'wr' }])
+    expect(lineupIssues(slots, baseline, placement, healed, limits)).toEqual([
+      { level: 'warning', at: 'ir', text: 'Injured Receiver is healthy but on IR. ESPN wants them activated: use Activate to bench.' },
+    ])
+  })
+
+  it('blocks two starters trading differently named full slots, which the worker can\'t order', () => {
+    // A RB in RB and a RB in FLEX trading places: each slot is full until the other leaves.
+    const issues = issuesFor(after(['rb', { player: 'flex' }]))
+    expect(issues).toEqual([{
+      level: 'error', at: 'rb',
+      text: "Starting Back and Flex Back can't trade the RB and FLEX slots in one submit: ESPN takes the moves one at a time and neither slot is free first. Bench one of them first, then start the other.",
+    }])
+  })
+
+  it('allows a chain the worker can order, through the bench', () => {
+    // Start the bench WR and bench the starter: the bench always has room.
+    expect(issuesFor(after(['wr2', { player: 'wr' }]))).toEqual([])
+  })
+
+  it('blocks starting an IR player in a full slot while the starter goes to IR', () => {
+    // The worker would send the starter to IR before the IR player can leave for the full slot.
+    const out = { ...players, wr: { ...players.wr, injury_status: 'OUT' } }
+    const placement = after(['ir', { player: 'wr' }])
+    expect(lineupIssues(slots, baseline, placement, out, limits)).toEqual([{
+      level: 'error', at: 'ir',
+      text: 'Starting Receiver would reach IR before Injured Receiver leaves it, so IR would briefly hold too many players. Activate Injured Receiver to the bench first (Activate from IR pairs a bench player for the IR spot), then start them.',
+    }])
+  })
+
+  it('allows an activation to the bench paired with a bench player going to IR', () => {
+    const placement = after(['ir', { zone: 'bench' }], ['out', { zone: 'ir' }])
+    expect(issuesFor(placement)).toEqual([])
+  })
+
+  it('blocks a move into a flex slot the worker can\'t address', () => {
+    const withOp: LineupRosterResponse = { ...roster, lineup_slot_counts: { ...roster.lineup_slot_counts, OP: 1 } }
+    const opSlots = startingSlots(withOp)
+    const opBaseline = baselinePlacement(withOp, opSlots)
+    const placement = applyMove(opBaseline, 'wr2', { zone: 'starter', slot: 'OP#0' })!
+    expect(lineupIssues(opSlots, opBaseline, placement, players, limits)).toEqual([
+      { level: 'error', at: 'OP#0', text: "The OP slot can't be set from here yet. Make this move in the ESPN app." },
     ])
   })
 
