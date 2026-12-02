@@ -30,3 +30,12 @@ it.each([undefined, Number.NaN, Number.POSITIVE_INFINITY])('keeps missing streng
   render(<MantineProvider><StrengthChip value={value} /></MantineProvider>)
   expect(screen.getByText('Strength unknown')).toBeTruthy()
 })
+
+it.each([
+  [0.62, '▲ +0.62 hard'],
+  [-0.62, '▼ -0.62 easy'],
+  [0.2, '▲ +0.20 average'],
+])('uses custom words and no label for %s', (value, text) => {
+  render(<MantineProvider><StrengthChip value={value} label="" words={['hard', 'average', 'easy']} /></MantineProvider>)
+  expect(screen.getByText(text)).toBeTruthy()
+})
