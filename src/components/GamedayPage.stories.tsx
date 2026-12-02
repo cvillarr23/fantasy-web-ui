@@ -78,15 +78,58 @@ export const Live: Story = {
 }
 
 /** A suggestion is staged, read back above Submit, and Submit waits for the confirmation. */
-export const StagedSwap: Story = {
+export const StagedMoves: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(await canvas.findByRole('button', { name: /^Start / }))
-    await expect(await canvas.findByRole('region', { name: 'Review before submitting · 1 swap' })).toBeVisible()
+    await expect(await canvas.findByRole('region', { name: 'Review before submitting · 2 moves' })).toBeVisible()
     const submit = canvas.getByRole('button', { name: 'Submit lineup changes' })
     await expect(submit).toBeDisabled()
     await userEvent.click(canvas.getByRole('checkbox', { name: /ready to change my live ESPN lineup/ }))
     await expect(submit).toBeEnabled()
   },
+}
+
+/** Tap a player, then where he goes: the bar says who is moving until he lands. */
+export const TapToMove: Story = {
+  play: async ({ canvas }) => {
+    const card = (name: string) => canvas.findByText(name).then((el) => el.closest('.player-card') as HTMLElement)
+    await userEvent.click(await card('Sample Second Runner'))
+    await expect(await canvas.findByText(/Moving/)).toHaveTextContent('Moving Sample Second Runner')
+    await userEvent.click(await card('Sample Runner'))
+    const review = await canvas.findByRole('region', { name: 'Review before submitting · 2 moves' })
+    await expect(within(review).getByText('Start Sample Second Runner at RB')).toBeVisible()
+  },
+}
+
+// A staged lineup with two problems: a RB in the WR slot and a healthy receiver on IR.
+const invalidDraft = () => sessionStorage.setItem('fantasy.lineup-draft:123:7:2026:9', JSON.stringify({
+  version: 3,
+  steps: [
+    [{ player: 'rb2', to: { zone: 'starter', slot: 'WR#0' } }, { player: 'wr', to: { zone: 'bench' } }],
+    [{ player: 'wr2', to: { zone: 'ir' } }],
+  ],
+}))
+
+/** Moves that break a rule show on their rows, in a pill and above Submit, which stays off. */
+export const InvalidLineup: Story = {
+  beforeEach: invalidDraft,
+  play: async ({ canvas, canvasElement }) => {
+    const problems = await canvas.findByRole('group', { name: '2 lineup problems' })
+    await expect(within(problems).getByText("Sample Second Runner is a RB and can't fill the WR slot.")).toBeVisible()
+    await expect(within(problems).getByRole('button', { name: 'Undo last move' })).toBeEnabled()
+    await expect(canvas.getByRole('button', { name: 'Submit lineup changes' })).toBeDisabled()
+    await expect(canvas.getByRole('checkbox', { name: /ready to change my live ESPN lineup/ })).toBeDisabled()
+    await userEvent.click(await canvas.findByRole('link', { name: '2 lineup problems' }))
+    const flagged = canvasElement.querySelector<HTMLElement>('.lineup-slot[data-flags~="err"]')!
+    await waitFor(() => expect(flagged.dataset.flash).toBe('true'))
+  },
+}
+
+/** The invalid lineup on a phone. */
+export const InvalidLineupPhone: Story = {
+  ...InvalidLineup,
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  parameters: { viewport: { defaultViewport: 'mobile1' } },
 }
 
 /** A pill scrolls to the rows it counts and flashes them. */

@@ -60,27 +60,27 @@ it('keeps drafts week-scoped and prevents submitting a planning week', async () 
   start('/gameday?week=5')
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
   fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
-  await waitFor(() => expect(screen.queryByText('Starter → bench, Backup → RB')).toBeNull())
+  await waitFor(() => expect(screen.queryByText('Start Backup at RB')).toBeNull())
   fireEvent.click(screen.getByRole('link', { name: 'Find waiver upgrades' }))
   fireEvent.click(await screen.findByRole('link', { name: 'Back to gameday · Week 6' }))
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
   expect((screen.getByRole('button', {name: 'Submit lineup changes'}) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(screen.getByRole('button', {name: 'Previous week'}))
-  expect(await screen.findByText('Starter → bench, Backup → RB')).toBeTruthy()
+  expect(await screen.findByText('Start Backup at RB')).toBeTruthy()
   confirmLiveChange()
   await waitFor(() => expect((screen.getByRole('button', {name: 'Submit lineup changes'}) as HTMLButtonElement).disabled).toBe(false))
   fireEvent.click(screen.getByRole('button', {name: 'Submit lineup changes'}))
-  await waitFor(() => expect(triggerLineupSwap).toHaveBeenCalledWith('8', [{drop_player_id:'espn-Starter',add_player_id:'espn-Backup',slot:'RB'}], expect.any(String)))
-  await waitFor(() => expect(sessionStorage.getItem(key)).toBe('[]'))
+  await waitFor(() => expect(triggerLineupSwap).toHaveBeenCalledWith('8', [{kind:'move',player_id:'espn-Backup',player_name:'Backup',slot:'RB'},{kind:'move',player_id:'espn-Starter',player_name:'Starter',slot:'BENCH'}], expect.any(String)))
+  await waitFor(() => expect(JSON.parse(sessionStorage.getItem(key)!).steps).toEqual([]))
 })
 
-it('removes stale swaps when the roster changes while away', async () => {
+it('removes stale moves when the roster changes while away', async () => {
   start()
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
   fireEvent.click(screen.getByRole('link', { name: 'Find waiver upgrades' }))
   vi.mocked(getLineupRoster).mockResolvedValue({ ...roster, bench: [] })
   fireEvent.click(await screen.findByRole('link', { name: 'Back to gameday · Week 7' }))
-  expect(await screen.findByText(/Some staged swaps were removed/)).toBeTruthy()
+  expect(await screen.findByText(/Some staged moves were removed/)).toBeTruthy()
   expect((screen.getByRole('button', { name: 'Submit lineup changes' }) as HTMLButtonElement).disabled).toBe(true)
 })
 
@@ -88,17 +88,17 @@ it('does not restore drafts from another team', async () => {
   sessionStorage.setItem('fantasy.lineup-draft:123:9:2026', JSON.stringify([{ id: '1', dropId: 'Starter', addId: 'Backup', slot: 'RB' }]))
   start()
   await screen.findByRole('button', { name: /^Start / })
-  expect(screen.queryByText('Starter → bench, Backup → RB')).toBeNull()
+  expect(screen.queryByText('Start Backup at RB')).toBeNull()
 })
 
-it('removing a staged swap persists across navigation', async () => {
+it('undoing a staged move persists across navigation', async () => {
   start()
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
-  fireEvent.click(screen.getByRole('button', { name: /^Undo:/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Undo: Start Backup at RB' }))
   fireEvent.click(screen.getByRole('link', { name: 'Evaluate trade' }))
   fireEvent.click(screen.getByRole('link', { name: 'Back to gameday · Week 7' }))
   await screen.findByRole('button', { name: /^Start / })
-  expect(screen.queryByText('Starter → bench, Backup → RB')).toBeNull()
+  expect(screen.queryByText('Start Backup at RB')).toBeNull()
 })
 
 it('omits invalid week context from trade links and follows edits', () => {
@@ -116,8 +116,8 @@ it('retains the idempotency key when retrying an uncertain submission', async ()
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
   confirmLiveChange()
   fireEvent.click(screen.getByRole('button', { name: 'Submit lineup changes' }))
-  await screen.findByText(/Failed to submit lineup swaps/)
-  expect(screen.getByText('Starter → bench, Backup → RB')).toBeTruthy()
+  await screen.findByText(/Failed to submit lineup moves/)
+  expect(screen.getByText('Start Backup at RB')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Submit lineup changes' }))
   await waitFor(() => expect(triggerLineupSwap).toHaveBeenCalledTimes(2))
   expect(vi.mocked(triggerLineupSwap).mock.calls[0][2]).toBe(vi.mocked(triggerLineupSwap).mock.calls[1][2])
@@ -160,7 +160,7 @@ it('omits IR hints and warnings for older roster responses', async () => {
   expect(screen.queryByText(/ESPN blocks lineup and waiver transactions/)).toBeNull()
 })
 
-it('keeps Submit off until the live ESPN change is confirmed, and clears the confirmation when the swaps change', async () => {
+it('keeps Submit off until the live ESPN change is confirmed, and clears the confirmation when the moves change', async () => {
   start('/gameday?week=5')
   expect(screen.queryByRole('checkbox', { name: /live ESPN lineup/ })).toBeNull()
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
@@ -169,7 +169,7 @@ it('keeps Submit off until the live ESPN change is confirmed, and clears the con
   expect(submit().disabled).toBe(true)
   confirmLiveChange()
   expect(submit().disabled).toBe(false)
-  fireEvent.click(screen.getByRole('button', { name: /^Undo:/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Undo: Start Backup at RB' }))
   expect(submit().disabled).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: /^Start / }))
   expect((screen.getByRole('checkbox', { name: /live ESPN lineup/ }) as HTMLInputElement).checked).toBe(false)
@@ -179,7 +179,7 @@ it('keeps Submit off until the live ESPN change is confirmed, and clears the con
 it('stages a same-position hint into the dropped starter slot', async () => {
   start('/gameday?week=5')
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
-  expect(await screen.findByText(/Starter → bench, Backup → RB/)).toBeTruthy()
+  expect(await screen.findByText(/Start Backup at RB/)).toBeTruthy()
 })
 
 it('shows a chain hint as text without an Apply button when the add cannot fill the slot', async () => {
@@ -202,62 +202,58 @@ const chainRoster = (): LineupRosterResponse => ({
   bench: [{ ...player('Strange', 'BE'), position: 'TE' }],
 })
 
-it('stages a chain hint as one pending item and submits the swap followed by its moves', async () => {
+it('stages a chain hint as one step and submits each moved player once', async () => {
   vi.mocked(getLineupRoster).mockResolvedValue(chainRoster())
   start('/gameday?week=5')
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
-  expect(await screen.findByText(/Bench Brown · Start Strange in FLEX · Move Pollard FLEX → RB/)).toBeTruthy()
-  expect(screen.getAllByRole('button', { name: /^Undo:/ })).toHaveLength(1)
+  expect(await screen.findByText('Start Strange at FLEX')).toBeTruthy()
+  expect(screen.getByText('Move Pollard from FLEX to RB')).toBeTruthy()
+  expect(screen.getByText('Bench Brown')).toBeTruthy()
   confirmLiveChange()
   fireEvent.click(screen.getByRole('button', { name: 'Submit lineup changes' }))
   await waitFor(() => expect(triggerLineupSwap).toHaveBeenCalled())
   expect(vi.mocked(triggerLineupSwap).mock.calls[0][1]).toEqual([
-    { drop_player_id: 'espn-Brown', add_player_id: 'espn-Strange', slot: 'FLEX' },
+    { kind: 'move', player_id: 'espn-Strange', player_name: 'Strange', slot: 'FLEX' },
     { kind: 'move', player_id: 'espn-Pollard', player_name: 'Pollard', slot: 'RB' },
+    { kind: 'move', player_id: 'espn-Brown', player_name: 'Brown', slot: 'BENCH' },
   ])
 })
 
-it('removes the whole chain with one remove and restores it whole after a reload', async () => {
+it('restores a chain after a reload, and Undo on one line puts only that player back', async () => {
   vi.mocked(getLineupRoster).mockResolvedValue(chainRoster())
   const first = start('/gameday?week=5')
   fireEvent.click(await screen.findByRole('button', { name: /^Start / }))
-  await screen.findByText(/Move Pollard FLEX → RB/)
+  await screen.findByText('Move Pollard from FLEX to RB')
   first.unmount()
   start('/gameday?week=5')
-  expect(await screen.findByText(/Bench Brown · Start Strange in FLEX · Move Pollard FLEX → RB/)).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: /^Undo:/ }))
-  await waitFor(() => expect(screen.queryByText(/Move Pollard/)).toBeNull())
+  expect(await screen.findByText('Move Pollard from FLEX to RB')).toBeTruthy()
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo: Start Strange at FLEX' }))
+  await waitFor(() => expect(screen.queryByText('Start Strange at FLEX')).toBeNull())
+  expect(screen.getByText('Move Pollard from FLEX to RB')).toBeTruthy()
 })
 
-it('replaces a pending chain when a later swap touches one of its movers', async () => {
+it('applies a later hint on top of a staged chain', async () => {
   const roster = chainRoster()
   roster.starters[1] = { ...player('Pollard', 'RB/WR/TE'), suggested_swap: { bench_for: 'Reserve', add_player_id: 'Reserve' } }
   roster.bench.push(player('Reserve', 'BE'))
   vi.mocked(getLineupRoster).mockResolvedValue(roster)
   start('/gameday?week=5')
-  const [chainHint, plainHint] = await screen.findAllByRole('button', { name: /^Start / })
+  const [chainHint] = await screen.findAllByRole('button', { name: /^Start / })
   fireEvent.click(chainHint)
-  await screen.findByText(/Move Pollard/)
-  fireEvent.click(plainHint)
-  expect(await screen.findByText('Pollard → bench, Reserve → RB/WR/TE')).toBeTruthy()
-  expect(screen.queryByText(/Bench Brown/)).toBeNull()
-  expect(screen.getAllByRole('button', { name: /^Undo:/ })).toHaveLength(1)
+  await screen.findByText('Move Pollard from FLEX to RB')
+  // Pollard has moved, so his own suggestion no longer applies.
+  expect(screen.queryByRole('button', { name: 'Start Reserve' })).toBeNull()
 })
 
-it('restores a draft saved before chains existed as a plain swap', async () => {
+it('drops a draft saved before free moves and says so', async () => {
   sessionStorage.setItem(key, JSON.stringify([{ id: 'old', dropId: 'Starter', addId: 'Backup', slot: 'RB' }]))
   start('/gameday?week=5')
-  expect(await screen.findByText('Starter → bench, Backup → RB')).toBeTruthy()
-  expect(screen.queryByText(/Some staged swaps were removed/)).toBeNull()
+  expect(await screen.findByText(/Some staged moves were removed/)).toBeTruthy()
+  expect(screen.queryByText('Start Backup at RB')).toBeNull()
 })
 
-it('drops a saved chain whose mover can no longer fill its slot and says so', async () => {
-  vi.mocked(getLineupRoster).mockResolvedValue(chainRoster())
-  sessionStorage.setItem(key, JSON.stringify([{
-    id: 'chain', dropId: 'Brown', dropSlot: 'RB', addId: 'Strange', slot: 'FLEX',
-    moves: [{ playerId: 'Pollard', slot: 'QB', fromSlot: 'FLEX' }],
-  }]))
+it('drops a saved move whose player left the roster and says so', async () => {
+  sessionStorage.setItem(key, JSON.stringify({ version: 3, steps: [[{ player: 'Gone', to: { zone: 'starter', slot: 'RB#0' } }]] }))
   start('/gameday?week=5')
-  expect(await screen.findByText(/Some staged swaps were removed/)).toBeTruthy()
-  expect(screen.queryByText(/Bench Brown/)).toBeNull()
+  expect(await screen.findByText(/Some staged moves were removed/)).toBeTruthy()
 })

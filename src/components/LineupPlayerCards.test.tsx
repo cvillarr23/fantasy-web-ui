@@ -140,19 +140,16 @@ it('leaves a player core cannot identify as plain text', async () => {
   expect(screen.queryByRole('button', { name: 'Unmatched Back' })).toBeNull()
 })
 
-it('opens nothing from the rest of the card, and the name never starts a drag', async () => {
+it('picks the player from the rest of the card, and the name never picks or drags', async () => {
   start()
   const name = await screen.findByRole('button', { name: 'Live Back' })
   const handle = name.closest('.player-card') as HTMLElement
-  const press = (target: Element) => fireEvent.pointerDown(target, { button: 0, isPrimary: true })
 
-  press(name)
+  fireEvent.pointerDown(name, { button: 0, isPrimary: true })
   fireEvent.keyDown(name, { key: 'Enter', code: 'Enter' })
   expect(handle.getAttribute('aria-pressed')).not.toBe('true')
 
-  press(handle)
-  await waitFor(() => expect(handle.getAttribute('aria-pressed')).toBe('true'))
-  fireEvent.pointerUp(document, { button: 0, isPrimary: true })
   fireEvent.click(handle)
-  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(handle.getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByText(/Moving/).textContent).toMatch(/Moving Live Back/)
 })

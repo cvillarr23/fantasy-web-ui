@@ -85,11 +85,11 @@ it('hides the IR section when the league has no IR slots and nobody is in IR', a
   expect(screen.queryByRole('heading', { name: /^IR/ })).toBeNull()
 })
 
-it('drops a restored swap that would start an IR player', async () => {
+it('drops a restored draft from before free moves and says so', async () => {
   vi.mocked(getLineupRoster).mockResolvedValue(roster({ BE: 2, IR: 1 }))
   sessionStorage.setItem('fantasy.lineup-draft:123:8:2026:5', JSON.stringify([
     { id: 'swap-1', dropId: 'Starter', addId: 'Healed', slot: 'RB' },
   ]))
   start()
-  expect(await screen.findByText(/Some staged swaps were removed/)).toBeTruthy()
+  expect(await screen.findByText(/Some staged moves were removed/)).toBeTruthy()
 })

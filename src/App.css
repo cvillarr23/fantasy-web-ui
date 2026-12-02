@@ -210,6 +210,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 6px 10px;
   border-bottom: 1px solid var(--border);
 }
@@ -2179,7 +2180,51 @@ a.game-tile-link:hover { border-color: var(--accent); }
 }
 .lineup-hint-row .mantine-Button-root { flex: none; margin-left: auto; }
 
-/* The staged swaps, read back before the live submit. */
+/* Free moves: a picked player, staged and invalid rows, and the checks under them. */
+.player-card.is-picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+.player-card.is-locked { cursor: not-allowed; }
+.lineup-slot-staged { border-style: solid; border-color: var(--accent-border); background: var(--accent-bg); }
+.lineup-slot-invalid { border-style: solid; border-color: color-mix(in srgb, var(--error) 60%, transparent); }
+.lineup-slot-empty-text { font-size: 13px; color: var(--text); opacity: 0.8; }
+.lineup-slot > .lineup-slot-issues { flex-basis: 100%; margin-left: 0; }
+.lineup-issue {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.lineup-issue-error { color: var(--error); background: color-mix(in srgb, var(--error) 10%, transparent); }
+.lineup-issue-warning { color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.lineup-editor-bench, .lineup-editor-ir { border-radius: 8px; }
+.lineup-zone-over { outline: 2px solid var(--accent); background: var(--accent-bg); }
+.lineup-zone-invalid { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--error) 50%, transparent); padding: 2px 6px 6px; }
+.lineup-reserve-card { border-radius: 6px; }
+.lineup-pick-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  background: var(--accent-bg);
+  font-size: 13px;
+}
+.lineup-pick-bar-notice {
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+  color: var(--warn);
+}
+.lineup-problem-list { margin: 0; padding-left: 18px; }
+.lineup-swap-pending-list li > .mantine-Button-root { flex: none; }
+
+/* The staged moves, read back before the live submit. */
 .lineup-review {
   border: 1px solid var(--accent-border);
   border-radius: 8px;
