@@ -54,3 +54,18 @@ How likely a team is to win its matchup this week, as a percentage.
 - While games are under way, it is **ESPN's live win probability**.
 - Before kickoff, or when ESPN sends none, it is **our own estimate** from the projected totals, marked "(estimate)". It treats the projected margin as the most likely result, with a typical swing of about 25 points either way, so use it as a rough guide.
 - A finished week shows the result instead.
+
+## Strength
+
+How a fantasy team's **points per week so far** compare with the league average, measured in standard deviations (a z score).
+
+- **+1.00** means about one standard deviation above the league average; **0.00** is average.
+- At least **+0.50** is labelled **strong**, at most **−0.50** is **weak**, and anything between is **average**.
+- It counts only completed scoring weeks. Early in the season, or when the league's history can't be read, it shows **unknown**.
+- It is not a win probability, and it is not NFL defense strength.
+
+## Upcoming matchup difficulty
+
+The **average strength of the fantasy opponents** a team faces in the next few weeks (four on Standings). It uses the same scale as [strength](#strength), labelled **hard** (at least +0.50), **average** or **easy** (at most −0.50).
+
+Bye weeks and opponents whose strength is unknown are left out. When no upcoming opponent has a known strength, it shows **unknown**.
