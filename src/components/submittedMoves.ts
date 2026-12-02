@@ -12,7 +12,7 @@ export interface SubmittedBatch {
   submittedAt: string
 }
 
-export type BatchState = 'queued' | 'sending' | 'done' | 'refused'
+export type BatchState = 'queued' | 'sending' | 'done' | 'refused' | 'stuck'
 
 export interface BatchStatus {
   state: BatchState
@@ -27,6 +27,29 @@ function evidenceMessage(action: ActivityAction): string | undefined {
   if (typeof message === 'string' && message.trim()) return message
   const event = [...(action.events ?? [])].reverse().find((e) => typeof e.detail?.message === 'string')
   return event ? String(event.detail.message) : undefined
+}
+
+/** How long a submit may stay queued or sending before the page stops waiting on it. A message
+ * the worker dead-lettered, or a failure it never marked permanent, would otherwise lock its
+ * players for the rest of the week. */
+export const STUCK_AFTER_MS = 20 * 60 * 1000
+/** How long Activity may have no record of a submit before it counts as lost. */
+export const MISSING_AFTER_MS = 2 * 60 * 1000
+
+/** Where a submit stands, given when it was sent. Past the deadlines above it is stuck: the
+ * locks are released and the user is told to check ESPN. `action` is null when Activity
+ * answered 404 and undefined while it hasn't answered yet. */
+export function trackedStatus(action: ActivityAction | null | undefined, submittedAt: string, now: number): BatchStatus {
+  const status = batchStatus(action)
+  if (!isActive(status)) return status
+  const age = now - Date.parse(submittedAt)
+  if (age > STUCK_AFTER_MS) {
+    return { state: 'stuck', reason: 'No answer from ESPN after 20 minutes. Check your roster on ESPN, then dismiss this.' }
+  }
+  if (action === null && age > MISSING_AFTER_MS) {
+    return { state: 'stuck', reason: "Activity has no record of this submit. Check your roster on ESPN, then dismiss this." }
+  }
+  return status
 }
 
 /**
@@ -57,9 +80,10 @@ export const isActive = (status: BatchStatus) => status.state === 'queued' || st
 
 const POLL_MS = 5000
 
-/** Polls a submit's action while it is queued or sending, and stops once ESPN has answered. */
-export const pollInterval = (action: ActivityAction | null | undefined): number | false =>
-  isActive(batchStatus(action)) ? POLL_MS : false
+/** Polls a submit's action while it is queued or sending, and stops once ESPN has answered or
+ * the submit is stuck. */
+export const pollInterval = (action: ActivityAction | null | undefined, submittedAt: string, now: number): number | false =>
+  isActive(trackedStatus(action, submittedAt, now)) ? POLL_MS : false
 
 export function submittedKey(leagueId: string, teamId: string, season: number | string, week: number | string): string {
   return `fantasy.lineup-submitted:${leagueId}:${teamId}:${season}:${week}`

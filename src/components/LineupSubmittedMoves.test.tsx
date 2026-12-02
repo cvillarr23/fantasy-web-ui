@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { getCurrentWeek, getLineupRoster, getLivePlayers, getRecentNews, triggerLineupSwap } from '../api/client'
+import { ApiError, getCurrentWeek, getLineupRoster, getLivePlayers, getRecentNews, triggerLineupSwap } from '../api/client'
 import { getAction, type ActivityAction } from '../api/dashboard'
 import type { LineupRosterResponse } from '../api/types'
 import { queryClient } from '../api/queryClient'
@@ -46,7 +46,8 @@ const batch: SubmittedBatch = {
     { player: 'rb2', to: { zone: 'starter', slot: 'RB#0' }, line: 'Start Bench Back at RB' },
     { player: 'rb', to: { zone: 'bench' }, line: 'Bench Starting Back' },
   ],
-  submittedAt: '2026-12-01T17:00:00Z',
+  // Recent, so it isn't treated as stuck.
+  submittedAt: new Date(Date.now() - 60_000).toISOString(),
 }
 
 beforeEach(() => {
@@ -147,4 +148,121 @@ it('dismisses a refused submit', async () => {
   fireEvent.click(await within(await submitted()).findByRole('button', { name: 'Dismiss' }))
   expect(screen.queryByRole('region', { name: 'Submitted moves' })).toBeNull()
   expect(screen.queryByRole('region', { name: /Review before submitting/ })).toBeNull()
+})
+
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+
+it('gives up on a submit with no answer after 20 minutes: Check ESPN, locks released, Dismiss', async () => {
+  localStorage.setItem(key, JSON.stringify([{ ...batch, submittedAt: ago(25) }]))
+  vi.mocked(getAction).mockResolvedValue(action({ execution: 'failed', evidence: { message: 'timeout', permanent: false } }))
+  start()
+  const card = within(await submitted())
+  expect(await card.findByText('Check ESPN')).toBeTruthy()
+  expect(card.getByText(/No answer from ESPN after 20 minutes/)).toBeTruthy()
+  expect(screen.queryByText(/Pending: waiting on ESPN/)).toBeNull()
+  fireEvent.click(card.getByRole('button', { name: 'Dismiss' }))
+  expect(screen.queryByRole('region', { name: 'Submitted moves' })).toBeNull()
+})
+
+it('treats a submit Activity keeps answering 404 for as stuck', async () => {
+  localStorage.setItem(key, JSON.stringify([{ ...batch, submittedAt: ago(5) }]))
+  vi.mocked(getAction).mockRejectedValue(new ApiError(404, 'Not found'))
+  start()
+  const card = within(await submitted())
+  expect(await card.findByText('Check ESPN')).toBeTruthy()
+  expect(card.getByText(/Activity has no record of this submit/)).toBeTruthy()
+})
+
+it('stops tracking a waiting submit on request, releasing its players', async () => {
+  localStorage.setItem(key, JSON.stringify([batch]))
+  start()
+  const card = within(await submitted())
+  await card.findByText('Queued')
+  expect(await screen.findAllByText(/Pending: waiting on ESPN/)).toHaveLength(2)
+  fireEvent.click(card.getByRole('button', { name: 'Stop tracking' }))
+  expect(screen.queryByRole('region', { name: 'Submitted moves' })).toBeNull()
+  expect(screen.queryByText(/Pending: waiting on ESPN/)).toBeNull()
+  expect(localStorage.getItem(key)).toBeNull()
+})
+
+it('keeps a refused entry when Retry can\'t stage its moves', async () => {
+  localStorage.setItem(key, JSON.stringify([batch]))
+  vi.mocked(getAction).mockResolvedValue(action({ execution: 'failed', evidence: { message: 'Locked.', permanent: true } }))
+  // Starting Back's game has started since, so his half of the swap can't be staged.
+  vi.mocked(getLivePlayers).mockResolvedValue({ players: { 'core-rb': {
+    status: 'in_progress', period: 1, clock: '9:00', home_abbr: 'KC', home_score: 0, away_abbr: 'LV', away_score: 0,
+    possession: null, yard_line: null, red_zone: null, stat_line: null, live_points: 0, updated_at: null,
+  } } })
+  start()
+  const card = within(await submitted())
+  await card.findByText('Refused')
+  await waitFor(() => expect(getLivePlayers).toHaveBeenCalled())
+  await waitFor(() => {
+    fireEvent.click(card.getByRole('button', { name: 'Retry' }))
+    expect(screen.getByText("Starting Back's game has started, so ESPN won't move them.")).toBeTruthy()
+  })
+  expect(card.getByText('Refused')).toBeTruthy()
+  expect(screen.queryByRole('region', { name: /Review before submitting/ })).toBeNull()
+})
+
+it('checks new moves against the lineup with waiting submits applied', async () => {
+  // IR holds one player and is empty on ESPN; a queued submit already fills it.
+  vi.mocked(getLineupRoster).mockResolvedValue({
+    ...roster,
+    bench: [...roster.bench, lineupPlayer('hurt', 'Hurt Back', 'RB', 'BE', { injury_status: 'OUT' })],
+    lineup_slot_counts: { RB: 1, WR: 1, BE: 4, IR: 1 },
+  })
+  localStorage.setItem(key, JSON.stringify([{
+    ...batch, moves: [{ player: 'rb3', to: { zone: 'ir' }, line: 'Move Spare Back to IR' }], lines: ['Move Spare Back to IR'],
+  }]))
+  start()
+  await within(await submitted()).findByText('Queued')
+  fireEvent.click(await cardOf('Hurt Back'))
+  fireEvent.click(screen.getByRole('button', { name: 'Move to IR' }))
+  expect(await screen.findAllByText('IR has 2 players and the limit is 1. Move one player off IR.')).not.toHaveLength(0)
+  expect((screen.getByRole('button', { name: 'Submit lineup changes' }) as HTMLButtonElement).disabled).toBe(true)
+  // The queued move itself isn't sent again.
+  expect(within(screen.getByRole('region', { name: /Review before submitting/ })).queryByText('Move Spare Back to IR')).toBeNull()
+})
+
+it('locks the direct IR action for a player in a waiting submit', async () => {
+  vi.mocked(getLineupRoster).mockResolvedValue({
+    ...roster,
+    starters: roster.starters.map((line) => line.player_id === 'rb'
+      ? { ...line, injury_status: 'OUT', ir_suggestion: { action: 'move_to_ir', reason: 'Out this week.' } }
+      : line),
+    lineup_slot_counts: { RB: 1, WR: 1, BE: 3, IR: 1 },
+  })
+  localStorage.setItem(key, JSON.stringify([batch]))
+  start()
+  await within(await submitted()).findByText('Queued')
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Move Starting Back to IR' }) as HTMLButtonElement).disabled).toBe(true))
+})
+
+it('stops polling once ESPN has answered, and when the editor unmounts', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    localStorage.setItem(key, JSON.stringify([batch]))
+    const view = start()
+    await within(await submitted()).findByText('Queued')
+    vi.mocked(getAction).mockResolvedValue(action({ execution: 'submitted', outcome: 'verified_complete' }))
+    await vi.advanceTimersByTimeAsync(5_100)
+    expect(await within(await submitted()).findByText('Done')).toBeTruthy()
+    const settled = vi.mocked(getAction).mock.calls.length
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(vi.mocked(getAction).mock.calls.length).toBe(settled)
+    view.unmount()
+
+    // A waiting submit polls until the editor goes away.
+    queryClient.clear()
+    vi.mocked(getAction).mockResolvedValue(action({ execution: 'running' }))
+    const again = start()
+    await within(await submitted()).findByText('Sending to ESPN')
+    again.unmount()
+    const before = vi.mocked(getAction).mock.calls.length
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(vi.mocked(getAction).mock.calls.length).toBe(before)
+  } finally {
+    vi.useRealTimers()
+  }
 })

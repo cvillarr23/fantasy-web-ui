@@ -22,7 +22,7 @@ import {
 } from './lineupModel'
 import { lineupIssues, type LineupIssue } from './lineupValidation'
 import {
-  batchStatus, isActive, loadBatches, pollInterval, saveBatches, submittedKey, type SubmittedBatch,
+  isActive, loadBatches, pollInterval, saveBatches, submittedKey, trackedStatus, type SubmittedBatch,
 } from './submittedMoves'
 import { SubmittedMovesCard } from './SubmittedMovesCard'
 import { LineupSuggestionPanel, LineupSuggestionPanelSkeleton } from './LineupSuggestionPanel'
@@ -563,9 +563,11 @@ function deriveLineup(
   steps: Step[],
   locks: ReadonlyMap<string, string>,
   gameStarted: ReadonlySet<string>,
+  pendingSteps: Step[],
 ) {
   const slots = startingSlots(roster)
-  const baseline = baselinePlacement(roster, slots)
+  // ESPN's lineup with submits still in flight applied: what the next submit lands on.
+  const baseline = replaySteps(baselinePlacement(roster, slots), pendingSteps, slots).placement
   const players: Record<string, LineupPlayerLine> = {}
   for (const line of [...roster.starters, ...roster.bench]) players[line.player_id] = line
   const { placement } = replaySteps(baseline, steps, slots)
@@ -629,13 +631,24 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
           throw err
         }
       },
-      refetchInterval: (query: { state: { data?: ActivityAction | null } }) => pollInterval(query.state.data),
+      refetchInterval: (query: { state: { data?: ActivityAction | null } }) =>
+        pollInterval(query.state.data, batch.submittedAt, Date.now()),
     })),
   }, queryClient)
-  const entries = batches.map((batch, i) => ({ batch, status: batchStatus(actionQueries[i]?.data) }))
-  // The roster refreshes once per verified submit, so the lineup shows ESPN's new slots.
+  // The clock that decides when a submit counts as stuck; it ticks only while one is waiting.
+  const [now, setNow] = useState(() => Date.now())
+  const entries = batches.map((batch, i) => ({ batch, status: trackedStatus(actionQueries[i]?.data, batch.submittedAt, now) }))
+  const waiting = entries.some((entry) => isActive(entry.status))
+  useEffect(() => {
+    if (!waiting) return
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [waiting])
+  // The roster refreshes once per submit ESPN has answered, verified or refused (a refusal
+  // can still have changed part of the lineup), so the editor shows ESPN's slots.
   const refreshedFor = useRef(new Set<string>())
-  const doneIds = entries.filter((e) => e.status.state === 'done').map((e) => e.batch.trackingId).join(',')
+  const doneIds = entries.filter((e) => e.status.state === 'done' || e.status.state === 'refused')
+    .map((e) => e.batch.trackingId).join(',')
   useEffect(() => {
     const fresh = doneIds.split(',').filter((id) => id && !refreshedFor.current.has(id))
     if (fresh.length === 0) return
@@ -644,9 +657,16 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doneIds])
   const pending = new Map<string, string>()
-  for (const { batch, status } of entries) {
-    if (isActive(status)) for (const move of batch.moves) pending.set(move.player, move.line)
+  // Submits still waiting on ESPN, oldest first, as steps: the lineup is checked as if they had
+  // landed, so a second submit can't over-fill IR or the bench behind one in flight.
+  const pendingSteps: Step[] = []
+  for (const { batch, status } of [...entries].reverse()) {
+    if (!isActive(status)) continue
+    for (const move of batch.moves) pending.set(move.player, move.line)
+    pendingSteps.push(batch.moves.map(({ player, to }) => ({ player, to })))
   }
+  const pendingStepsRef = useRef(pendingSteps)
+  pendingStepsRef.current = pendingSteps
 
   // ESPN locks a player once his game kicks off. Live data only covers the current week.
   const gameStarted = new Set<string>()
@@ -663,7 +683,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   for (const id of pending.keys()) {
     locks.set(id, `${nameOf(id)} is waiting on ESPN for your last submitted move. Try again once it's done.`)
   }
-  const lineup = roster ? deriveLineup(roster, steps, locks, gameStarted) : null
+  const lineup = roster ? deriveLineup(roster, steps, locks, gameStarted, pendingSteps) : null
   const errors = lineup?.issues.filter((issue) => issue.level === 'error') ?? []
   const changeCount = lineup?.changes.length ?? 0
   const confirmed = liveChangeConfirmed && changeCount > 0 && errors.length === 0
@@ -726,7 +746,8 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
       // An older draft (a list of swaps) can't be read back, so it counts as removed.
       const savedCount = saved?.length ?? (Array.isArray(parsed) ? parsed.length : 0)
       const slots = startingSlots(fresh)
-      const { applied } = replaySteps(baselinePlacement(fresh, slots), saved ?? [], slots)
+      const base = replaySteps(baselinePlacement(fresh, slots), pendingStepsRef.current, slots).placement
+      const { applied } = replaySteps(base, saved ?? [], slots)
       setDraftNotice(applied.length !== savedCount)
       saveSteps(applied)
     } catch { /* Ignore unavailable or corrupt draft storage. */ }
@@ -735,34 +756,33 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
 
   /** Stages moves as one step, unless one would move a player who can't be moved or names a
    * slot the lineup doesn't have. Putting a player back where ESPN has him is always allowed,
-   * so Undo works even after kickoff. Returns whether anything was staged. */
-  function stage(moves: MoveIntent[] | null): boolean {
+   * so Undo works even after kickoff. Returns null once staged, the refusal shown otherwise, or
+   * an empty string when the moves change nothing. */
+  function stage(moves: MoveIntent[] | null): string | null {
     setPicked(null)
-    if (!lineup || !moves?.length) return false
+    if (!lineup || !moves?.length) return ''
     const { placement, baseline, players, slots } = lineup
     const keys = new Set(slots.map((slot) => slot.key))
     let next = placement
     for (const { player, to } of moves) {
       if ('zone' in to && to.zone === 'starter' && !keys.has(to.slot)) {
-        setMoveNotice("That move names a lineup slot your league doesn't have any more, so it wasn't staged.")
-        return false
+        const notice = "That move names a lineup slot your league doesn't have any more, so it wasn't staged."
+        setMoveNotice(notice)
+        return notice
       }
       next = applyMove(next, player, to) ?? next
     }
-    if (next === placement) return false
+    if (next === placement) return ''
     for (const id of Object.keys(next)) {
       const newlyMoved = !sameSpot(baseline[id], next[id]) && sameSpot(baseline[id], placement[id])
       if (!newlyMoved) continue
-      const lock = locks.get(id)
-      if (lock) { setMoveNotice(lock); return false }
-      if (!players[id]?.espn_id) {
-        setMoveNotice(`${players[id]?.name ?? 'This player'} has no ESPN id in our crosswalk. Make this change in ESPN directly.`)
-        return false
-      }
+      const refusal = locks.get(id)
+        ?? (players[id]?.espn_id ? null : `${players[id]?.name ?? 'This player'} has no ESPN id in our crosswalk. Make this change in ESPN directly.`)
+      if (refusal) { setMoveNotice(refusal); return refusal }
     }
     setMoveNotice(null)
     saveSteps([...stepsRef.current, stepBetween(placement, next)])
-    return true
+    return null
   }
 
   // Applies a hint as the optimizer planned it; the buttons are hidden when it can't be.
@@ -791,28 +811,25 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
     if (picked) stage([{ player: picked, to: target }])
   }
 
-  /** Puts one player back where ESPN has him. When the player he replaced is sitting where he
-   * came from, the two trade back, so undoing a start doesn't leave the slot empty. */
   /** Puts a refused submit's moves back in the editor, to be checked and submitted again.
-   * Moves ESPN has since made, or that no longer apply, are left out. */
+   * Moves ESPN has since made are left out. */
   function retryBatch(batch: SubmittedBatch) {
-    saveBatchList(batches.filter((b) => b.trackingId !== batch.trackingId))
     if (!lineup) return
-    const step: Step = []
-    let current = lineup.placement
-    for (const move of batch.moves) {
-      const next = applyMove(current, move.player, move.to)
-      if (!next) continue
-      step.push({ player: move.player, to: move.to })
-      current = next
-    }
-    if (step.length === 0) {
+    const moves = batch.moves
+      .filter((move) => !sameSpot(lineup.placement[move.player], move.to))
+      .map(({ player, to }) => ({ player, to }))
+    if (moves.length === 0) {
       setMoveNotice('Those moves are already in your lineup, so there is nothing to retry.')
       return
     }
-    stage(step)
+    const refusal = stage(moves)
+    // The entry stays until its moves are back in the editor, so a refused Retry loses nothing.
+    if (refusal === null) saveBatchList(batches.filter((b) => b.trackingId !== batch.trackingId))
+    else if (refusal === '') setMoveNotice("Those moves no longer fit your lineup, so they weren't staged.")
   }
 
+  /** Puts one player back where ESPN has him. When the player he replaced is sitting where he
+   * came from, the two trade back, so undoing a start doesn't leave the slot empty. */
   function undoChange(change: StagedChange) {
     if (!lineup) return
     const { baseline, placement } = lineup

@@ -7,6 +7,7 @@ const BADGES: Record<BatchStatus['state'], { label: string; color: string }> = {
   sending: { label: 'Sending to ESPN', color: 'blue' },
   done: { label: 'Done', color: 'teal' },
   refused: { label: 'Refused', color: 'red' },
+  stuck: { label: 'Check ESPN', color: 'yellow' },
 }
 
 const time = (value: string) => new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
@@ -18,7 +19,8 @@ interface Props {
 }
 
 /** One entry per Submit, from queued to done or refused. Players in a queued or sending entry
- * are locked in the editor until ESPN answers. */
+ * are locked in the editor until ESPN answers, the user stops tracking it, or it goes 20
+ * minutes without an answer. */
 export function SubmittedMovesCard({ entries, onRetry, onDismiss }: Props) {
   if (entries.length === 0) return null
   return (
@@ -43,11 +45,21 @@ export function SubmittedMovesCard({ entries, onRetry, onDismiss }: Props) {
               </Group>
             </>
           )}
+          {status.state === 'stuck' && (
+            <>
+              <p className="lineup-issue lineup-issue-warning">{status.reason}</p>
+              <Button size="xs" variant="subtle" onClick={() => onDismiss(batch)}>Dismiss</Button>
+            </>
+          )}
           {status.state === 'done' && (
             <Button size="xs" variant="subtle" onClick={() => onDismiss(batch)}>Clear</Button>
           )}
           {(status.state === 'queued' || status.state === 'sending') && (
-            <Text size="xs" c="dimmed">These players are locked until ESPN confirms.</Text>
+            <Group gap="xs">
+              <Text size="xs" c="dimmed">These players are locked until ESPN confirms.</Text>
+              {/* Releases the locks for a submit that looks lost, without waiting for the timeout. */}
+              <Button size="xs" variant="subtle" onClick={() => onDismiss(batch)}>Stop tracking</Button>
+            </Group>
           )}
         </article>
       ))}

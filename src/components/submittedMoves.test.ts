@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ActivityAction } from '../api/dashboard'
-import { batchStatus, loadBatches, pollInterval, saveBatches, submittedKey, type SubmittedBatch } from './submittedMoves'
+import {
+  batchStatus, isActive, loadBatches, pollInterval, saveBatches, submittedKey, trackedStatus, type SubmittedBatch,
+} from './submittedMoves'
 
 const action = (over: Partial<ActivityAction>): ActivityAction => ({
   id: 'lineup-1', title: 'lineup updates', kind: 'lineup_updates', execution: 'queued', outcome: 'unknown',
@@ -45,12 +47,38 @@ describe('batchStatus', () => {
   })
 })
 
-describe('pollInterval', () => {
+describe('trackedStatus and pollInterval', () => {
+  const sent = '2026-12-01T12:00:00Z'
+  const at = (minutes: number) => Date.parse(sent) + minutes * 60_000
+
   it('polls while queued or sending and stops once ESPN has answered', () => {
-    expect(pollInterval(null)).toBe(5000)
-    expect(pollInterval(action({ execution: 'running' }))).toBe(5000)
-    expect(pollInterval(action({ execution: 'submitted', outcome: 'verified_complete' }))).toBe(false)
-    expect(pollInterval(action({ execution: 'failed', evidence: { permanent: true } }))).toBe(false)
+    expect(pollInterval(undefined, sent, at(1))).toBe(5000)
+    expect(pollInterval(action({ execution: 'running' }), sent, at(1))).toBe(5000)
+    expect(pollInterval(action({ execution: 'submitted', outcome: 'verified_complete' }), sent, at(1))).toBe(false)
+    expect(pollInterval(action({ execution: 'failed', evidence: { permanent: true } }), sent, at(1))).toBe(false)
+  })
+
+  it('gives up on a submit with no answer after 20 minutes, releasing its locks', () => {
+    // A failure the worker never marked permanent stays "sending" until then.
+    const stalled = action({ execution: 'failed', evidence: { message: 'timeout', permanent: false } })
+    expect(trackedStatus(stalled, sent, at(19)).state).toBe('sending')
+    const status = trackedStatus(stalled, sent, at(21))
+    expect(status.state).toBe('stuck')
+    expect(isActive(status)).toBe(false)
+    expect(pollInterval(stalled, sent, at(21))).toBe(false)
+  })
+
+  it('treats a submit Activity still has no record of after 2 minutes as stuck', () => {
+    expect(trackedStatus(null, sent, at(1)).state).toBe('queued')
+    expect(trackedStatus(null, sent, at(3))).toEqual({
+      state: 'stuck', reason: 'Activity has no record of this submit. Check your roster on ESPN, then dismiss this.',
+    })
+    // Not answered yet is not the same as not found.
+    expect(trackedStatus(undefined, sent, at(3)).state).toBe('queued')
+  })
+
+  it('keeps an answered submit\'s status however old it is', () => {
+    expect(trackedStatus(action({ outcome: 'verified_complete' }), sent, at(60)).state).toBe('done')
   })
 })
 

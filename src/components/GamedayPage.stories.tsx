@@ -132,7 +132,7 @@ export const InvalidLineupPhone: Story = {
   parameters: { viewport: { defaultViewport: 'mobile1' } },
 }
 
-// Two earlier submits: one still queued (its players are locked), one ESPN refused.
+// Two recent submits: one still queued (its players are locked), one ESPN refused.
 const SUBMITTED_KEY = 'fantasy.lineup-submitted:123:7:2026:9'
 const submittedBatches = [
   {
@@ -142,7 +142,7 @@ const submittedBatches = [
       { player: 'rb2', to: { zone: 'starter', slot: 'RB#0' }, line: 'Start Sample Second Runner at RB' },
       { player: 'rb', to: { zone: 'bench' }, line: 'Bench Sample Runner' },
     ],
-    submittedAt: '2026-11-08T17:02:00Z',
+    submittedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
   },
   {
     trackingId: 'story-refused',
@@ -151,7 +151,7 @@ const submittedBatches = [
       { player: 'wr2', to: { zone: 'starter', slot: 'WR#0' }, line: 'Start Sample Backup Receiver at WR' },
       { player: 'wr', to: { zone: 'bench' }, line: 'Bench Sample Receiver' },
     ],
-    submittedAt: '2026-11-08T16:40:00Z',
+    submittedAt: new Date(Date.now() - 9 * 60_000).toISOString(),
   },
 ]
 const activityAction = (id: string, execution: string, evidence: Record<string, unknown> = {}) => ({
