@@ -8,11 +8,13 @@ import type { PositionShortfall } from './lineupSummary'
 type Loadable<T> = T | null | undefined
 
 /** What a pill points at: rows flagged with that name (`data-flags`), or the deficits panel. */
-export type LineupJumpTarget = 'err' | 'zero' | 'suggested' | 'injured' | 'deficits'
+export type LineupJumpTarget = 'err' | 'pending' | 'zero' | 'suggested' | 'injured' | 'deficits'
 
 interface Props {
   /** Errors in the staged lineup that keep Submit off. */
   problems?: number
+  /** Submitted moves still waiting on ESPN. */
+  pending?: number
   zeroStarters: Loadable<number>
   suggestedMoves: Loadable<number>
   injuredStarters: Loadable<number>
@@ -26,8 +28,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** Pills that count what needs attention in the lineup. Margin, win chance and the bye crunch
  * aren't repeated here because the page shows them in the summary and the bye banner. A count
  * of zero hides its pill; loading or failed counts say so. */
-export function LineupSummaryPills({ problems = 0, zeroStarters, suggestedMoves, injuredStarters, shortfalls, onJump }: Props) {
-  const counts = [problems, zeroStarters, suggestedMoves, injuredStarters]
+export function LineupSummaryPills({ problems = 0, pending = 0, zeroStarters, suggestedMoves, injuredStarters, shortfalls, onJump }: Props) {
+  const counts = [problems, pending, zeroStarters, suggestedMoves, injuredStarters]
   const pill = (target: LineupJumpTarget, text: string, color?: string) => (
     <Badge
       component="a"
@@ -55,6 +57,7 @@ export function LineupSummaryPills({ problems = 0, zeroStarters, suggestedMoves,
       ) : (
         <>
           {problems ? pill('err', plural(problems, 'lineup problem'), 'red') : null}
+          {pending ? pill('pending', `${plural(pending, 'move')} waiting on ESPN`, 'gray') : null}
           {zeroStarters ? pill('zero', `${plural(zeroStarters, 'starter')} projected 0.0`, 'red') : null}
           {suggestedMoves ? pill('suggested', plural(suggestedMoves, 'suggested move')) : null}
           {injuredStarters ? pill('injured', plural(injuredStarters, 'injured starter'), 'red') : null}

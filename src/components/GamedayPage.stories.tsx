@@ -132,6 +132,68 @@ export const InvalidLineupPhone: Story = {
   parameters: { viewport: { defaultViewport: 'mobile1' } },
 }
 
+// Two recent submits: one still queued (its players are locked), one ESPN refused.
+const SUBMITTED_KEY = 'fantasy.lineup-submitted:123:7:2026:9'
+const submittedBatches = [
+  {
+    trackingId: 'story-queued',
+    lines: ['Start Sample Second Runner at RB', 'Bench Sample Runner'],
+    moves: [
+      { player: 'rb2', to: { zone: 'starter', slot: 'RB#0' }, line: 'Start Sample Second Runner at RB' },
+      { player: 'rb', to: { zone: 'bench' }, line: 'Bench Sample Runner' },
+    ],
+    submittedAt: new Date(Date.now() - 2 * 60_000).toISOString(),
+  },
+  {
+    trackingId: 'story-refused',
+    lines: ['Start Sample Backup Receiver at WR', 'Bench Sample Receiver'],
+    moves: [
+      { player: 'wr2', to: { zone: 'starter', slot: 'WR#0' }, line: 'Start Sample Backup Receiver at WR' },
+      { player: 'wr', to: { zone: 'bench' }, line: 'Bench Sample Receiver' },
+    ],
+    submittedAt: new Date(Date.now() - 9 * 60_000).toISOString(),
+  },
+]
+const activityAction = (id: string, execution: string, evidence: Record<string, unknown> = {}) => ({
+  id, title: 'lineup updates', kind: 'lineup_updates', execution, outcome: 'unknown', created_at: '', updated_at: '',
+  attempts: 1, unread: false, payload: {}, evidence,
+})
+
+/** Submits waiting on ESPN lock their players; a refused one shows ESPN's reason with Retry. */
+export const MovesPending: Story = {
+  beforeEach: () => {
+    localStorage.setItem(SUBMITTED_KEY, JSON.stringify(submittedBatches))
+    mockFetch(routes([
+      { path: /\/v1\/activity\/actions\/story-queued/, body: activityAction('story-queued', 'queued') },
+      {
+        path: /\/v1\/activity\/actions\/story-refused/,
+        body: activityAction('story-refused', 'failed', {
+          message: 'Swap #1: player 902 (add, Sample Backup Receiver) is locked by ESPN (their game has started) and cannot be moved.',
+          permanent: true,
+        }),
+      },
+    ]))
+    return () => localStorage.removeItem(SUBMITTED_KEY)
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const card = within(await canvas.findByRole('region', { name: 'Submitted moves' }))
+    await expect(await card.findByText('Queued')).toBeVisible()
+    await expect(await card.findByText('Refused')).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Retry' })).toBeEnabled()
+    await expect((await canvas.findAllByText(/Pending: waiting on ESPN/)).length).toBe(2)
+    await userEvent.click(await canvas.findByRole('link', { name: '2 moves waiting on ESPN' }))
+    const flagged = canvasElement.querySelector<HTMLElement>('[data-flags~="pending"]')!
+    await waitFor(() => expect(flagged.dataset.flash).toBe('true'))
+  },
+}
+
+/** The pending state on a phone. */
+export const MovesPendingPhone: Story = {
+  ...MovesPending,
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  parameters: { viewport: { defaultViewport: 'mobile1' } },
+}
+
 /** A pill scrolls to the rows it counts and flashes them. */
 export const JumpFromPill: Story = {
   play: async ({ canvas, canvasElement }) => {

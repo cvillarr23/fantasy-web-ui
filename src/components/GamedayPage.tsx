@@ -235,6 +235,7 @@ function OurGameday() {
       <div className="gameday-pills">
         <LineupSummaryPills
           problems={lineupStatus?.problems}
+          pending={lineupStatus?.pending}
           zeroStarters={rosterCount((r) => r.starters.filter((line) => line.projected_points === 0).length)}
           suggestedMoves={lineupStatus && roster ? lineupStatus.suggested : rosterCount((r) => buildSuggestions(r).length)}
           injuredStarters={rosterCount(injuredStarterCount)}

@@ -2427,3 +2427,17 @@ a.game-tile-link:hover { border-color: var(--accent); }
   justify-self: start;
   padding: 6px 0;
 }
+
+/* Submitted moves: one entry per Submit, tracked until ESPN answers. */
+.lineup-submitted {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.lineup-submitted h4 { margin: 0 0 4px; font-size: 14px; color: var(--text-h); }
+.lineup-submitted-item { padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.lineup-submitted-item:first-of-type { border-top: 0; }
+.lineup-submitted-item ul { margin: 6px 0 4px; padding-left: 18px; }
+.lineup-issue-info { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
