@@ -31,14 +31,15 @@ it('uses returned numbers, exposes all coverage warnings and marks shadow policy
       />
     </MantineProvider>,
   )
-  expect(screen.getByText('Final score: +987.0')).toBeTruthy()
-  expect(screen.getByText('Stale score')).toBeTruthy()
-  expect(screen.getByText('Incomplete horizon')).toBeTruthy()
+  expect(screen.getByText('+987.00')).toBeTruthy()
+  expect(screen.getByText(/Score is out of date/)).toBeTruthy()
+  expect(screen.getByText('Incomplete')).toBeTruthy()
+  expect(screen.getByText(/score is incomplete/)).toBeTruthy()
   expect(screen.getByText(/Unmapped players: 111/)).toBeTruthy()
   expect(screen.getByText(/drops are not simulated/)).toBeTruthy()
   expect(screen.getByText(/Draft-pick, FAAB/)).toBeTruthy()
   expect(screen.getByText(/future_reason/)).toBeTruthy()
-  expect(screen.getByText(/Would accept — not acted on/)).toBeTruthy()
+  expect(screen.getByText(/Would accept · not acted on/)).toBeTruthy()
 })
 it.each([
   null,
@@ -49,7 +50,7 @@ it.each([
       <IncomingTradeScoreSummary row={{ ...offer, score }} />
     </MantineProvider>,
   )
-  expect(screen.getByText('Final score: Score unavailable')).toBeTruthy()
-  expect(screen.getByText(/Raw ΔVORP: Not available/)).toBeTruthy()
-  expect(screen.queryByText(/Final score:.*0\.0/)).toBeNull()
+  expect(screen.getByText('Score unavailable')).toBeTruthy()
+  expect(screen.getByText('Not available')).toBeTruthy()
+  expect(screen.queryByText(/^[+-]?0\.00$/)).toBeNull()
 })

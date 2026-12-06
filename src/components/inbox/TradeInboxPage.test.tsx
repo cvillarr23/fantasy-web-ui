@@ -10,9 +10,10 @@ import {
   triageIncoming,
 } from '../../api/tradeInbox'
 import { retryIncomingDecision } from '../../api/tradeResponseRetry'
-import { ApiError, getCurrentWeek, getTeamNames } from '../../api/client'
+import { ApiError, getCurrentWeek, getScoreboard, getTeamNames, getTradeContext } from '../../api/client'
 import { CONFIG_STORAGE_KEY } from '../../hooks/useDraftConfig'
 import { config, offer, receipt } from './inboxFixtures'
+import { DECISION_QUEUED } from './inboxState'
 vi.mock('../../api/tradeInbox', () => ({
   getIncomingThread: vi.fn(),
   getIncomingTrades: vi.fn(),
@@ -27,6 +28,8 @@ vi.mock('../../api/client', async (original) => ({
   ...(await original<typeof import('../../api/client')>()),
   getTeamNames: vi.fn().mockResolvedValue({ '8': 'Rival' }),
   getCurrentWeek: vi.fn(),
+  getScoreboard: vi.fn(),
+  getTradeContext: vi.fn(),
 }))
 beforeEach(() => {
   localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config))
@@ -34,6 +37,8 @@ beforeEach(() => {
   vi.mocked(getIncomingTrades).mockResolvedValue([offer])
   vi.mocked(getCurrentWeek).mockResolvedValue({ week: 5 })
   vi.mocked(getTeamNames).mockResolvedValue({ '8': 'Rival' })
+  vi.mocked(getScoreboard).mockResolvedValue({ matchups: [] } as never)
+  vi.mocked(getTradeContext).mockResolvedValue({ teams: {} } as never)
   vi.mocked(publishIncoming).mockResolvedValue(receipt)
 })
 afterEach(() => {
@@ -61,26 +66,26 @@ async function review(action = 'Accept') {
   await waitFor(() => expect(screen.queryByText('Verifying current offer…')).toBeNull())
 }
 function confirm(action = 'accept', comment = '') {
-  fireEvent.change(screen.getByLabelText('Approver label'), {
+  fireEvent.change(screen.getByLabelText('Your name'), {
     target: { value: ' Manager ' },
   })
   if (action !== 'counter')
-    fireEvent.change(screen.getByLabelText('Response comment'), {
+    fireEvent.change(screen.getByLabelText('Your reply (optional)'), {
       target: { value: comment },
     })
   fireEvent.click(screen.getByLabelText('I reviewed these exact players and notes.'))
   fireEvent.click(
     screen.getByRole('button', {
-      name: action === 'counter' ? 'Queue negotiation' : `Confirm ${action} and queue`,
+      name: action === 'counter' ? 'Queue negotiation' : `Queue ${action}`,
     }),
   )
 }
 it('shows honest score gaps, exact note, refresh evidence and production configuration', async () => {
   start()
   await screen.findByText('Received Back')
-  expect(screen.getByText(/Responses are disabled/)).toBeTruthy()
-  expect(screen.getByText(/single-week evidence only/)).toBeTruthy()
-  expect(screen.getByText(/G\*.*Unavailable/)).toBeTruthy()
+  expect(screen.getByText('Responses are queued, not sent yet')).toBeTruthy()
+  expect(screen.getByText(/ΔVORP, week 5/)).toBeTruthy()
+  expect(screen.queryByText(/TRADE_RESPONSE_ENABLED/)).toBeNull()
   expect(screen.getByTestId('incoming-note').textContent).toBe(offer.comment)
   expect(publishIncoming).not.toHaveBeenCalled()
 })
@@ -95,7 +100,7 @@ it('scrolls to and outlines the offer a notification linked to', async () => {
     </MantineProvider>,
   )
   await screen.findByText('Received Back')
-  const card = screen.getByText(new RegExp(`Offer ${offer.espn_transaction_id}`)).closest('article')
+  const card = screen.getByRole('article', { name: 'Offer from Rival' })
   expect(card?.getAttribute('aria-current')).toBe('true')
   expect(scrollIntoView).toHaveBeenCalledTimes(1)
 })
@@ -109,7 +114,7 @@ it('toggles hidden offers separately from history', async () => {
   await screen.findByText('Received Back')
   fireEvent.click(screen.getByLabelText('Show snoozed and dismissed'))
   await waitFor(() => expect(getIncomingTrades).toHaveBeenLastCalledWith(config, 'live', 'all'))
-  fireEvent.click(screen.getByLabelText('Include history'))
+  fireEvent.click(screen.getByLabelText('Include past offers'))
   await waitFor(() => expect(getIncomingTrades).toHaveBeenLastCalledWith(config, 'all', 'all'))
 })
 it('requires exact confirmation, permits cancellation and guards repeat clicks', async () => {
@@ -127,7 +132,7 @@ it('requires exact confirmation, permits cancellation and guards repeat clicks',
   expect(publishIncoming).not.toHaveBeenCalled()
   await review()
   confirm('accept', ' Yes ')
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm accept and queue' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Queue accept' }))
   await waitFor(() => expect(publishIncoming).toHaveBeenCalledOnce())
   expect(publishIncoming).toHaveBeenCalledWith('123', {
     action: 'accept',
@@ -136,7 +141,7 @@ it('requires exact confirmation, permits cancellation and guards repeat clicks',
     comment: 'Yes',
   })
   resolve(receipt)
-  await screen.findByText(/Decision queued — ESPN outcome unconfirmed/)
+  await screen.findByText(/ESPN has not confirmed it yet/)
   expect((screen.getByRole('button', { name: 'Decline' }) as HTMLButtonElement).disabled).toBe(true)
 })
 it('retains network uncertainty across remount without retrying', async () => {
@@ -156,7 +161,7 @@ it('blocks a changed original note during final verification', async () => {
   await review()
   vi.mocked(getIncomingTrades).mockResolvedValue([{ ...offer, comment: 'Changed' }])
   confirm()
-  await screen.findByText(/Offer changed/)
+  await screen.findByText(/changed this offer after you reviewed it/)
   expect(publishIncoming).not.toHaveBeenCalled()
 })
 it('unmounting during final verification prevents publication', async () => {
@@ -191,7 +196,7 @@ it('queues counter negotiation only with a separately confirmed audit label', as
       week: 5,
     }),
   )
-  await screen.findByText(/Negotiation queued — no ESPN counter confirmed/)
+  await screen.findByText(/Negotiation queued. No counter is sent to ESPN/)
 })
 it('triage validates a future snooze and only posts after explicit save', async () => {
   vi.mocked(triageIncoming).mockResolvedValue({
@@ -201,12 +206,12 @@ it('triage validates a future snooze and only posts after explicit save', async 
   start()
   await screen.findByText('Received Back')
   await waitFor(() =>
-    expect((screen.getByRole('button', { name: 'Triage' }) as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByRole('button', { name: 'Snooze or dismiss…' }) as HTMLButtonElement).disabled).toBe(
       false,
     ),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Triage' }))
-  fireEvent.change(await screen.findByLabelText('Triage audit label'), {
+  fireEvent.click(screen.getByRole('button', { name: 'Snooze or dismiss…' }))
+  fireEvent.change(await screen.findByLabelText('Your name'), {
     target: { value: 'Manager' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Mark seen' }))
@@ -222,8 +227,8 @@ it('failed refresh retains rows and blocks response actions', async () => {
   start()
   await screen.findByText('Received Back')
   vi.mocked(getIncomingTrades).mockRejectedValue(new Error('Read failed'))
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh inbox' }))
-  await screen.findByText(/Previously loaded offers may be out of date/)
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+  await screen.findByText(/Could not refresh/)
   expect(screen.getByText('Received Back')).toBeTruthy()
   expect((screen.getByRole('button', { name: 'Accept' }) as HTMLButtonElement).disabled).toBe(true)
 })
@@ -282,11 +287,11 @@ it('confirmed outcomes remain discoverable after the offer leaves the live list'
   start()
   await review()
   confirm()
-  await screen.findByText(/Decision queued — ESPN outcome unconfirmed/)
+  await screen.findByText(/ESPN has not confirmed it yet/)
   vi.mocked(getIncomingTrades).mockImplementation(async (_config, status) =>
     status === 'all' ? [{ ...offer, status: 'accepted', decision: { outcome: 'accepted' } }] : [],
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh inbox' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
   await screen.findByText('Responded — accepted in ESPN.')
   expect(publishIncoming).toHaveBeenCalledOnce()
 })
@@ -298,21 +303,21 @@ it('snooze refuses past dates then sends an aware future timestamp', async () =>
   start()
   await screen.findByText('Received Back')
   await waitFor(() =>
-    expect((screen.getByRole('button', { name: 'Triage' }) as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByRole('button', { name: 'Snooze or dismiss…' }) as HTMLButtonElement).disabled).toBe(
       false,
     ),
   )
-  fireEvent.click(screen.getByRole('button', { name: 'Triage' }))
-  fireEvent.change(await screen.findByLabelText('Triage audit label'), {
+  fireEvent.click(screen.getByRole('button', { name: 'Snooze or dismiss…' }))
+  fireEvent.change(await screen.findByLabelText('Your name'), {
     target: { value: 'Manager' },
   })
-  fireEvent.change(screen.getByLabelText('Snooze until (your local time)'), {
+  fireEvent.change(screen.getByLabelText('Snooze until'), {
     target: { value: '2000-01-01T12:00' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Snooze' }))
   await screen.findByText('Choose a future snooze time.')
   expect(triageIncoming).not.toHaveBeenCalled()
-  fireEvent.change(screen.getByLabelText('Snooze until (your local time)'), {
+  fireEvent.change(screen.getByLabelText('Snooze until'), {
     target: { value: '2099-01-01T12:00' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Snooze' }))
@@ -398,7 +403,7 @@ it('reconciles network uncertainty to a matching recorded queue publication with
   start()
   await review()
   confirm()
-  await screen.findByText('Decision queued — ESPN outcome unconfirmed.')
+  await screen.findByText(DECISION_QUEUED)
   expect((screen.getByRole('button', { name: 'Accept' }) as HTMLButtonElement).disabled).toBe(true)
   expect(publishIncoming).toHaveBeenCalledOnce()
 })
@@ -446,8 +451,8 @@ it('blocks a retry when the inbox refresh fails', async () => {
   start()
   await screen.findByRole('button', { name: 'Retry accept' })
   vi.mocked(getIncomingTrades).mockRejectedValue(new Error('Read failed'))
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh inbox' }))
-  await screen.findByText(/Previously loaded offers may be out of date/)
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+  await screen.findByText(/Could not refresh/)
   expect((screen.getByRole('button', { name: 'Retry accept' }) as HTMLButtonElement).disabled).toBe(
     true,
   )
@@ -481,7 +486,7 @@ it.each(['Accept', 'Decline', 'Counter'])('blocks %s when only the review token 
   await review(action)
   vi.mocked(getIncomingTrades).mockResolvedValue([{ ...offer, review_token: changedOffer.review_token }])
   confirm(action.toLowerCase())
-  await screen.findByText(/Offer changed since review/)
+  await screen.findByText(/changed this offer after you reviewed it/)
   expect(publishIncoming).not.toHaveBeenCalled()
 })
 it.each(['Accept', 'Decline', 'Counter'])('refreshes a %s token conflict and requires a new review without replay', async action => {
@@ -492,16 +497,16 @@ it.each(['Accept', 'Decline', 'Counter'])('refreshes a %s token conflict and req
   start()
   await review(action)
   confirm(action.toLowerCase())
-  await screen.findByText(/Offer changed since review/)
+  await screen.findByText(/changed this offer after you reviewed it/)
   await screen.findByText('New Send')
-  expect(screen.getByText(/Previous proposer note/).textContent).toContain(offer.comment)
+  expect(screen.getByTestId('previous-note').textContent).toBe(offer.comment)
   expect(screen.getByTestId('incoming-note').textContent).toBe(changedOffer.comment)
-  expect(screen.getByText(/Other trade items:/).textContent).toContain('draft_pick')
+  expect(screen.getAllByText(/draft pick 2/).length).toBeGreaterThan(0)
   expect(publishIncoming).toHaveBeenCalledOnce()
   expect(vi.mocked(publishIncoming).mock.calls[0][1].review_token).toBe(offer.review_token)
   expect(sessionStorage.getItem('fantasy-web-ui.inbox-action.123:7:2026:live:123')).toBeNull()
   await review('Decline')
-  expect((screen.getByRole('button', { name: 'Confirm decline and queue' }) as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByRole('button', { name: 'Queue decline' }) as HTMLButtonElement).disabled).toBe(true)
   confirm('decline')
   await waitFor(() => expect(publishIncoming).toHaveBeenCalledTimes(2))
   expect(vi.mocked(publishIncoming).mock.calls[1][1].review_token).toBe(changedOffer.review_token)
@@ -540,13 +545,13 @@ it('refreshes a Retry token conflict without replay and sends the new reviewed v
   async function retryReview() {
     await waitFor(() => expect((screen.getByRole('button', { name: 'Retry decline' }) as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Retry decline' }))
-    await screen.findByLabelText('Approver label')
-    fireEvent.change(screen.getByLabelText('Approver label'), { target: { value: 'Manager' } })
+    await screen.findByLabelText('Your name')
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Manager' } })
     fireEvent.click(screen.getByLabelText('I reviewed these exact players and notes.'))
     fireEvent.click(screen.getByRole('button', { name: 'Retry decline and queue' }))
   }
   await retryReview()
-  await screen.findByText(/Offer changed since review/)
+  await screen.findByText(/changed this offer after you reviewed it/)
   await screen.findByText('New Send')
   expect(retryIncomingDecision).toHaveBeenCalledOnce()
   expect(retryIncomingDecision).toHaveBeenCalledWith('123', response, 'Manager', false, offer.review_token)
@@ -562,12 +567,12 @@ it('does not retry when the final re-read returns a different review token', asy
   start()
   await waitFor(() => expect((screen.getByRole('button', { name: 'Retry decline' }) as HTMLButtonElement).disabled).toBe(false))
   fireEvent.click(screen.getByRole('button', { name: 'Retry decline' }))
-  await screen.findByLabelText('Approver label')
+  await screen.findByLabelText('Your name')
   vi.mocked(getIncomingTrades).mockResolvedValue([{ ...changedOffer, response }])
-  fireEvent.change(screen.getByLabelText('Approver label'), { target: { value: 'Manager' } })
+  fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Manager' } })
   fireEvent.click(screen.getByLabelText('I reviewed these exact players and notes.'))
   fireEvent.click(screen.getByRole('button', { name: 'Retry decline and queue' }))
-  await screen.findByText(/Offer changed since review/)
+  await screen.findByText(/changed this offer after you reviewed it/)
   expect(retryIncomingDecision).not.toHaveBeenCalled()
 })
 const reply = { ...offer, related_transaction_id: 'ours-1', thread_root_id: '100' }
@@ -624,7 +629,7 @@ function threadOf(ourCounters: number) {
 }
 it('does not read a thread for an offer that starts no negotiation', async () => {
   start()
-  await screen.findByText(/Offer 123/)
+  await screen.findByRole('article', { name: 'Offer from Rival' })
   expect(getIncomingThread).not.toHaveBeenCalled()
   expect(screen.queryByLabelText('Negotiation history')).toBeNull()
 })

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { ApiError } from '../../api/client'
 import { retryableResponse } from '../../api/tradeResponseRetry'
 import type { DraftConfig } from '../../api/types'
-import type { InboxAction, IncomingTrade, PublicationReceipt } from '../../api/tradeInboxTypes'
+import type { InboxAction, InboxPublication, IncomingTrade, PublicationReceipt } from '../../api/tradeInboxTypes'
 import { isScoringVersion } from '../tradeScore/tradeScoreFormat'
 export function inboxScope(config: DraftConfig) {
   return `${config.league_id}:${config.team_id}:${config.season}:${config.mode}`
@@ -296,4 +296,31 @@ export function reviewConflict(err: unknown): boolean {
     err.status === 409 &&
     err.message.startsWith('The offer changed since it was reviewed')
   )
+}
+
+/** A decision is queued and the worker has not reported an ESPN outcome. */
+export const DECISION_QUEUED = "ESPN has not confirmed it yet. Don't respond again in ESPN until it is confirmed."
+
+/** What a response this browser sent says now: the worker's outcome when it has one, then a
+ * matching queued decision, then the message stored with the attempt. */
+export function attemptStatus(row: IncomingTrade, attempt: InboxAttempt): string {
+  if (retryProven(attempt, row)) return 'Failed before publication — review the same request again to retry.'
+  const workerCopy = outcomeCopy(row)
+  if (workerCopy !== 'Open') return workerCopy
+  const matchedQueue =
+    attempt.decisionKey &&
+    row.publications.some(
+      (p) => p.kind === 'decision' && p.status === 'queued' && p.decision_key === attempt.decisionKey,
+    )
+  return matchedQueue ? DECISION_QUEUED : attempt.message
+}
+
+/** One line per publication the worker recorded for the offer. */
+export function publicationCopy(p: InboxPublication): string {
+  if (p.status === 'queued')
+    return p.kind === 'counter'
+      ? 'Negotiation queued. No counter is sent to ESPN.'
+      : `Decision queued. ${DECISION_QUEUED}`
+  if (p.status === 'pending') return 'Sending or outcome unknown. Do not respond again.'
+  return 'Failed before it was sent. Review it again to retry.'
 }

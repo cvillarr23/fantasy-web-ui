@@ -41,7 +41,7 @@ export function IncomingTradeTriage({
       setOpen(false)
     } catch (err) {
       setError(
-        `Triage was not verified. Refresh before retrying. ${err instanceof Error ? err.message : ''}`,
+        `The change was not saved. Refresh before trying again. ${err instanceof Error ? err.message : ''}`,
       )
       setOpen(false)
     } finally {
@@ -53,7 +53,6 @@ export function IncomingTradeTriage({
   return (
     <>
       <Button
-        size="xs"
         variant="default"
         disabled={disabled || busy}
         onClick={() => {
@@ -61,7 +60,7 @@ export function IncomingTradeTriage({
           setError('')
         }}
       >
-        Triage
+        Snooze or dismiss…
       </Button>
       {error && !open && <Alert color="yellow">{error}</Alert>}
       <Modal
@@ -69,27 +68,29 @@ export function IncomingTradeTriage({
         onClose={() => {
           if (!busy) setOpen(false)
         }}
-        title="Triage incoming offer"
+        title="Snooze or dismiss"
         closeOnClickOutside={!busy}
         closeOnEscape={!busy}
         withCloseButton={!busy}
       >
         <Stack>
           <TextInput
-            label="Triage audit label"
+            label="Your name"
+            description="Saved with the change so others in your league can see who made it."
             value={label}
             disabled={busy}
             onChange={(e) => setLabel(e.currentTarget.value)}
           />
           <TextInput
             type="datetime-local"
-            label="Snooze until (your local time)"
+            label="Snooze until"
+            description="Your local time."
             value={until}
             disabled={busy}
             onChange={(e) => setUntil(e.currentTarget.value)}
           />
           {error && <Alert color="red">{error}</Alert>}
-          <Group>
+          <Group gap="xs">
             {(
               [
                 ['seen', 'Mark seen'],
@@ -100,6 +101,7 @@ export function IncomingTradeTriage({
             ).map(([state, text]) => (
               <Button
                 key={state}
+                variant="default"
                 disabled={busy || disabled || !validApprover(label)}
                 onClick={() => {
                   void save(state)

@@ -2441,3 +2441,83 @@ a.game-tile-link:hover { border-color: var(--accent); }
 .lineup-submitted-item:first-of-type { border-top: 0; }
 .lineup-submitted-item ul { margin: 6px 0 4px; padding-left: 18px; }
 .lineup-issue-info { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+/* Inbox: one card per incoming offer. Pills carry team names and times, so they wrap. */
+.inbox-pills .mantine-Badge-root { height: auto; min-height: var(--badge-height); text-transform: none; }
+.inbox-pills .mantine-Badge-label { overflow: visible; white-space: normal; }
+.inbox-section-heading { display: flex; align-items: baseline; gap: 10px; scroll-margin-top: 16px; }
+.inbox-section-heading h2 { margin: 0; font-size: 17px; color: var(--text-h); }
+.inbox-offers { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* A failed refresh keeps the last offers readable but visibly out of date. */
+.inbox-offers-stale { opacity: 0.55; }
+.inbox-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.inbox-offer[data-linked] { border-color: var(--accent-border); box-shadow: 0 0 0 1px var(--accent-border); }
+.inbox-offer-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.inbox-offer-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.inbox-offer-team { color: var(--text-h); font-size: 15px; font-weight: 600; }
+.inbox-offer-sub { color: var(--muted); font-size: 12px; }
+.inbox-offer-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 200px; gap: 14px; }
+.inbox-offer-body .stat-tile { background: var(--raised); border: 1px solid var(--border); }
+.inbox-side { min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.inbox-side h3 { margin: 0 0 8px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.inbox-side-receive h3 { color: var(--incoming); }
+.inbox-side-send h3 { color: var(--outgoing); }
+.inbox-side ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.inbox-side li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; color: var(--text-h); }
+.inbox-player-id { color: var(--muted); font-size: 12px; }
+.inbox-player-meta { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.inbox-sides-dialog { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.inbox-note-label { margin-bottom: 4px; color: var(--text); font-size: 12px; }
+.inbox-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.inbox-note-text { white-space: pre-wrap; }
+.inbox-muted { color: var(--muted); }
+.inbox-panels { display: flex; flex-direction: column; gap: 8px; }
+.inbox-panel { padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; }
+.inbox-panel > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--text-h);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.inbox-panel > summary::-webkit-details-marker { display: none; }
+.inbox-panel > summary::before { content: '›'; display: inline-block; color: var(--muted); transition: transform 0.15s; }
+.inbox-panel[open] > summary::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .inbox-panel > summary::before { transition: none; } }
+.inbox-panel-plain { margin-top: 8px; padding: 0; border: 0; }
+.inbox-panel-body { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; font-size: 13px; }
+.inbox-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; }
+.inbox-kv dt { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.inbox-kv dd { margin: 0; color: var(--text-h); font-variant-numeric: tabular-nums; }
+.inbox-thread { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 18px; }
+.inbox-actions { padding-top: 12px; border-top: 1px solid var(--border); }
+.inbox-actions-spacer { flex: 1; }
+.inbox-actions .mantine-Alert-root { flex-basis: 100%; }
+.inbox-reasons { display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 640px) {
+  .inbox-offer { padding: 14px; }
+  .inbox-offer-body, .inbox-sides-dialog { grid-template-columns: minmax(0, 1fr); }
+  .inbox-actions > .mantine-Button-root { flex: 1 1 30%; }
+  .inbox-actions-spacer { display: none; }
+}

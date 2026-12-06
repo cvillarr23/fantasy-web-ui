@@ -51,11 +51,11 @@ const view = (row: RetryableOffer = offer, onQueued = vi.fn()) =>
 
 async function openDialog() {
   fireEvent.click(screen.getByRole('button', { name: 'Retry decline' }))
-  await screen.findByLabelText(/Approver label/)
+  await screen.findByLabelText(/Your name/)
 }
 
 function fillApprover(name = 'Manager') {
-  fireEvent.change(screen.getByLabelText(/Approver label/), { target: { value: name } })
+  fireEvent.change(screen.getByLabelText(/Your name/), { target: { value: name } })
   const check = screen.getByLabelText(
     'I reviewed these exact players and notes.',
   ) as HTMLInputElement
@@ -78,8 +78,8 @@ it('retries a rejected response after review, once', async () => {
   view(offer, onQueued)
   await openDialog()
   expect(screen.getByText(/ESPN rejected the earlier decline/)).toBeTruthy()
-  expect(screen.getByText('Our Player (ESPN 999)')).toBeTruthy()
-  expect(screen.getByText('Unnamed player (ESPN 888)')).toBeTruthy()
+  expect(screen.getByRole('dialog').textContent).toContain('Our Player (ESPN 999)')
+  expect(screen.getByRole('dialog').textContent).toContain('Unnamed player (ESPN 888)')
   const confirm = screen.getByRole('button', {
     name: 'Retry decline and queue',
   }) as HTMLButtonElement
@@ -129,7 +129,7 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: 'Retry decline and queue' }))
   expect(await screen.findByText(message)).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Retry decline and queue' })).toBeNull()
-  expect(screen.getByRole('link', { name: 'Verify in Activity' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Check in Activity ›' })).toBeTruthy()
 })
 
 it('lets a rejected input be corrected and sent again', async () => {

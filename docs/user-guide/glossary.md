@@ -69,3 +69,16 @@ How a fantasy team's **points per week so far** compare with the league average,
 The **average strength of the fantasy opponents** a team faces in the next few weeks (four on Standings). It uses the same scale as [strength](#strength), labelled **hard** (at least +0.50), **average** or **easy** (at most −0.50).
 
 Bye weeks and opponents whose strength is unknown are left out. When no upcoming opponent has a known strength, it shows **unknown**.
+
+## Trade score
+
+One number for how much a trade changes your team's value over the scored weeks, from your side. **Positive is good for you**; negative means you give up more than you get. The Inbox shows it on every incoming offer.
+
+- It is built from [VORP](#vorp) and your **best possible starting lineup**, so bench players count only when they would start.
+- **Score out of date** means the offer, the rosters or the week changed since it was scored. It updates at the next check, and Accept stays off until it does.
+- **Score unavailable** means the offer could not be scored, for example because a player could not be matched. It is unknown, not zero.
+- Score details shows the coverage, the one-week change in VORP and what the advisory shadow policy would have done. Nothing acts on that policy.
+
+## Last checked
+
+When the app last saw an offer in ESPN. Incoming offers are checked every two hours from 8 AM to 10 PM Central. **Refresh** reloads what the app has stored; it does not ask ESPN for new offers, so a new offer can take up to the next check to appear.
