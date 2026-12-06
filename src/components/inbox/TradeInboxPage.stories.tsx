@@ -149,7 +149,7 @@ export const ResponseInProgress: Story = {
     await expect(await canvas.findByRole('link', { name: '1 response in progress' })).toBeVisible()
     await expect(canvas.getByRole('link', { name: '2 awaiting your response' })).toBeVisible()
     const card = offerCard(canvas, 'Red Zone Raiders')
-    await expect(card.getByText('Accept queued for review')).toBeVisible()
+    await expect(card.getByText('Accept queued')).toBeVisible()
     await expect(card.getByText('Response queued')).toBeVisible()
     await expect(card.getByRole('button', { name: 'Accept' })).toBeDisabled()
     await expect(card.getByRole('link', { name: 'Check in Activity ›' })).toHaveAttribute('href', '/activity?tab=attention')

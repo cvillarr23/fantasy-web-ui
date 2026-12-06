@@ -19,6 +19,7 @@ import {
   reviewConflict,
   actionReason,
   attemptKey,
+  attemptKind,
   DECISION_QUEUED,
   decisionKey,
   readAttempt,
@@ -96,7 +97,14 @@ export function IncomingTradeActions({
       selected === 'decline' ? Promise.resolve({ week }) : getCurrentWeek(config.season),
     ])
     const copies = rows.filter((r) => r.espn_transaction_id === row.espn_transaction_id)
-    if (copies.length !== 1 || reviewSignature(copies[0]) !== reviewSignature(snapshot)) {
+    // A vanished or duplicated offer is this card's problem; only a changed one gets the page
+    // alert that compares it with what was reviewed.
+    if (copies.length !== 1) {
+      setAction(null)
+      refresh()
+      throw new Error('Offer cannot be uniquely verified: it is missing or listed twice. Refresh and review again.')
+    }
+    if (reviewSignature(copies[0]) !== reviewSignature(snapshot)) {
       onOfferChanged(snapshot)
       setAction(null)
       throw new OfferChangedError()
@@ -208,7 +216,12 @@ export function IncomingTradeActions({
               ? `Request rejected — correct input and review again. ${reason}`
               : `Outcome unknown — manual verification required. ${reason}`
       if (sent && marker)
-        recordAttempt(key, status === 422 || reviewConflict(err) ? null : { ...marker, message })
+        recordAttempt(
+          key,
+          status === 422 || reviewConflict(err)
+            ? null
+            : { ...marker, message, outcome: status === 404 ? 'failed' : 'uncertain' },
+        )
       if (reviewConflict(err)) onOfferChanged(reviewed)
       if (active.current && !reviewConflict(err) && !(err instanceof OfferChangedError))
         setError(sent ? message : reason)
@@ -225,7 +238,11 @@ export function IncomingTradeActions({
       refresh()
     }
   }
-  const queued = 'Another response is already queued for this offer.'
+  const blockedBy = {
+    queued: 'Another response is already queued for this offer.',
+    failed: 'Your earlier response was not sent. Check it in Activity before responding again.',
+    uncertain: 'Your earlier response has an unknown outcome. Check it in Activity before responding again.',
+  }
   const reasonList = (['accept', 'decline', 'counter'] as const).flatMap((a) => {
     const reason = reasonFor(a)
     return reason ? [[a, reason] as const] : []
@@ -234,9 +251,15 @@ export function IncomingTradeActions({
   const reasons = paused
     ? ['Responses are paused until the inbox refreshes.']
     : attempt && !retry
-      ? [queued]
+      ? [blockedBy[attemptKind(attempt, row) as 'queued' | 'failed' | 'uncertain']]
       : reasonList.length === 3 && new Set(reasonList.map(([, r]) => r)).size === 1
-        ? [row.publications.some((p) => p.status !== 'failed_before_publish') ? queued : reasonList[0][1]]
+        ? [
+            row.publications.some((p) => p.status === 'pending')
+              ? blockedBy.uncertain
+              : row.publications.some((p) => p.status === 'queued')
+                ? blockedBy.queued
+                : reasonList[0][1],
+          ]
         : reasonList.map(([a, reason]) => `${a[0].toUpperCase() + a.slice(1)} unavailable: ${reason}`)
   return (
     <Stack gap="xs">
@@ -284,7 +307,9 @@ export function IncomingTradeActions({
       >
         <Stack>
           <Text size="sm" c="dimmed">
-            Offer from {teamName} · ESPN offer {reviewed.espn_transaction_id}
+            League {config.league_id} · Season {config.season} · Your team {config.team_id} ·
+            Proposer {teamName} (team {reviewed.proposing_team_id}) · ESPN offer{' '}
+            {reviewed.espn_transaction_id}
           </Text>
           <div className="inbox-sides inbox-sides-dialog">
             <OfferSides receive={reviewed.receive_players} send={reviewed.send_players} players={players} showIds />

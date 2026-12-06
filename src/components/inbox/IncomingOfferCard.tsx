@@ -9,15 +9,17 @@ import { IncomingTradeScoreSummary } from './IncomingTradeScoreSummary'
 import { IncomingTradeThread } from './IncomingTradeThread'
 import { OfferSides } from './OfferSides'
 import { inboxGlossary } from './inboxGlossary'
-import { attemptKey, attemptStatus, outcomeCopy, publicationCopy, retryProven, useAttempt } from './inboxState'
-import { expiryLabel, otherItemsText, responseInProgress, shortTime, statusPill } from './inboxSummary'
+import { attemptKey, attemptKind, attemptStatus, outcomeCopy, publicationCopy, useAttempt } from './inboxState'
+import { expiryLabel, inProgress, isLive, otherItemsText, shortTime, statusPill } from './inboxSummary'
 
 const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1)
 
 /** Where a queued or uncertain response stands, with the way to check it in Activity. */
-export function ResponseProgress({ title, lines, children }: { title: string; lines: string[]; children?: ReactNode }) {
+export function ResponseProgress({ title, lines, color = 'yellow', children }: {
+  title: string; lines: string[]; color?: string; children?: ReactNode
+}) {
   return (
-    <Alert color="yellow" title={title} className="inbox-progress">
+    <Alert color={color} title={title} className="inbox-progress">
       {lines.map((line, i) => (
         <Text key={`${line}:${i}`} size="sm">{line}</Text>
       ))}
@@ -46,8 +48,8 @@ interface Props {
 /** One incoming offer: who sent it, both sides, the trade score and note, then the actions. */
 export function IncomingOfferCard({ row, config, teamName, logoUrl, players, teamNames, now, cardRef, linked, actions }: Props) {
   const attempt = useAttempt(attemptKey(config, row.espn_transaction_id))
-  const busy = responseInProgress(row, Boolean(attempt))
-  const pill = statusPill(row, Boolean(attempt))
+  const kind = attempt ? attemptKind(attempt, row) : null
+  const pill = statusPill(row, kind)
   const expiry = expiryLabel(row.expiration_date, now)
   const triage = row.triage?.state ?? 'new'
   const received = shortTime(row.proposed_date ?? row.first_seen_at)
@@ -57,22 +59,35 @@ export function IncomingOfferCard({ row, config, teamName, logoUrl, players, tea
   const scoreKnown = typeof score?.final_score === 'number' && Number.isFinite(score.final_score)
 
   const outcome = outcomeCopy(row)
-  const lines = [
-    attempt ? attemptStatus(row, attempt) : outcome !== 'Open' && busy ? outcome : null,
-    // The publication this browser's own attempt created is already described by the attempt.
-    ...row.publications.filter((p) => p.tracking_id !== attempt?.response?.tracking_id).map(
-      (p) => `${publicationCopy(p)} Tracking ID: ${p.tracking_id} · ${p.approved_by} · ${shortTime(p.approved_at) ?? p.approved_at}`,
-    ),
-  ].filter((line): line is string => Boolean(line))
-  const retry = Boolean(attempt && retryProven(attempt, row))
-  const progressTitle = retry
-    ? 'Response failed before it was sent'
-    : attempt?.action === 'counter' || (!attempt && row.publications.at(-1)?.kind === 'counter')
-      ? 'Negotiation queued'
-      : attempt?.action
-        ? `${capitalize(attempt.action)} queued for review`
-        : 'Response in progress'
-  const showProgress = busy || row.status === 'closed_unknown'
+  const live = isLive(row)
+  // Finished offers (shown with "Include past offers") get their outcome as a line, not an alert.
+  const lines = live
+    ? [
+        attempt ? attemptStatus(row, attempt) : outcome !== 'Open' ? outcome : null,
+        // The publication this browser's own attempt created is already described by the attempt.
+        ...row.publications.filter((p) => p.tracking_id !== attempt?.response?.tracking_id).map(
+          (p) => `${publicationCopy(p)} Tracking ID: ${p.tracking_id} · ${p.approved_by} · ${shortTime(p.approved_at) ?? p.approved_at}`,
+        ),
+      ].filter((line): line is string => Boolean(line))
+    : row.status === 'closed_unknown'
+      ? [outcome]
+      : []
+  const action = attempt?.action ?? row.publications.at(-1)?.action ?? row.response?.action
+  const what = action === 'counter' || (!attempt && row.publications.at(-1)?.kind === 'counter')
+    ? 'Negotiation'
+    : action ? capitalize(action) : 'Response'
+  const progress = row.status === 'closed_unknown'
+    ? { title: 'Outcome unknown', color: 'yellow' }
+    : kind === 'retryable'
+      ? { title: `${what} failed before it was sent`, color: 'yellow' }
+      : kind === 'failed'
+        ? { title: `${what} not sent`, color: 'red' }
+        : kind === 'uncertain' || row.publications.some((p) => p.status === 'pending')
+          ? { title: `${what} outcome unknown`, color: 'yellow' }
+          : { title: `${what} queued`, color: 'yellow' }
+  const showProgress = lines.length > 0 && (inProgress(row, kind) || kind !== null || row.status === 'closed_unknown')
+  // A finished offer's recorded outcome, when it says more than the status pill.
+  const closedNote = !live && !showProgress && outcome !== pill.label ? outcome : null
 
   return (
     <article className="inbox-offer" aria-label={`Offer from ${teamName}`} ref={cardRef}
@@ -99,8 +114,9 @@ export function IncomingOfferCard({ row, config, teamName, logoUrl, players, tea
           {snoozedUntil && <Badge variant="light" color="gray">Snoozed until {snoozedUntil}</Badge>}
         </Group>
       </div>
+      {closedNote && <Text size="sm" c="dimmed">{closedNote}</Text>}
       {showProgress && (
-        <ResponseProgress title={progressTitle} lines={lines}>
+        <ResponseProgress title={progress.title} color={progress.color} lines={lines}>
           {attempt?.response && (
             <Text size="xs" c="dimmed">
               {attempt.response.duplicate ? 'Already queued; no additional request. ' : ''}

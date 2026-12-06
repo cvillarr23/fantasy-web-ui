@@ -128,6 +128,10 @@ it('requires exact confirmation, permits cancellation and guards repeat clicks',
   await review()
   expect(screen.getByRole('dialog').textContent).toContain(offer.comment)
   expect(screen.getByRole('dialog').textContent).toContain('Sent Back (ESPN 111)')
+  expect(screen.getByRole('dialog').textContent).toContain('Received Back (ESPN 222)')
+  expect(screen.getByRole('dialog').textContent).toContain(
+    'League 123 · Season 2026 · Your team 7 · Proposer Rival (team 8)',
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(publishIncoming).not.toHaveBeenCalled()
   await review()
@@ -141,7 +145,7 @@ it('requires exact confirmation, permits cancellation and guards repeat clicks',
     comment: 'Yes',
   })
   resolve(receipt)
-  await screen.findByText(/ESPN has not confirmed it yet/)
+  await screen.findByText(/Queued, not sent to ESPN yet/)
   expect((screen.getByRole('button', { name: 'Decline' }) as HTMLButtonElement).disabled).toBe(true)
 })
 it('retains network uncertainty across remount without retrying', async () => {
@@ -243,8 +247,63 @@ it.each([404, 409, 422, 503, 500])(
     await screen.findByText(status === 404 ? /Offer not found/ : /Core reason/)
     expect(publishIncoming).toHaveBeenCalledOnce()
     expect(screen.queryByText('Responded — accepted in ESPN.')).toBeNull()
+    expect(screen.queryByText('Accept queued')).toBeNull()
+    expect(screen.queryByText('Another response is already queued for this offer.')).toBeNull()
+    if (status === 404) {
+      expect(screen.getByText('Accept not sent')).toBeTruthy()
+      expect(screen.getByText('Response not sent')).toBeTruthy()
+      expect(screen.getByText(/Your earlier response was not sent/)).toBeTruthy()
+    }
+    if (status === 503) expect(screen.getByText('Accept outcome unknown')).toBeTruthy()
   },
 )
+it('shows past offers by their outcome, never as in progress', async () => {
+  vi.mocked(getIncomingTrades).mockResolvedValue([
+    { ...offer, status: 'accepted', decision: { outcome: 'accepted' }, response: { id: 4, status: 'responded', action: 'accept', decision_key: null } },
+    { ...offer, id: 2, espn_transaction_id: '124', status: 'closed_unknown' },
+  ])
+  start()
+  await screen.findByText('Responded — accepted in ESPN.')
+  expect(screen.getByText('Closed with unknown outcome — manual verification required.')).toBeTruthy()
+  expect(screen.queryByText(/in progress/)).toBeNull()
+  expect(screen.queryByText('Response queued')).toBeNull()
+  expect(screen.queryByText(/queued$/)).toBeNull()
+  expect(screen.getByText('0 awaiting your response')).toBeTruthy()
+})
+it('keeps the filters on screen when a filtered read fails', async () => {
+  start()
+  await screen.findByText('Received Back')
+  vi.mocked(getIncomingTrades).mockRejectedValue(new Error('History read failed'))
+  fireEvent.click(screen.getByLabelText('Include past offers'))
+  await screen.findByText('Could not load your offers')
+  fireEvent.click(screen.getByLabelText('Include past offers'))
+  expect((screen.getByLabelText('Include past offers') as HTMLInputElement).checked).toBe(false)
+})
+it('shows position, NFL team and return week matched by ESPN id only', async () => {
+  const player = (espn_id: string, player_id: string, extra = {}) => ({
+    espn_id, player_id, name: null, position: 'RB', nfl_team: 'DEN', slot: null, eligible_slots: [],
+    injury_status: 'ACTIVE', injury: null, metrics: {}, ...extra,
+  })
+  vi.mocked(getTradeContext).mockResolvedValue({ teams: {
+    '8': { roster: [player('222', 's222', { injury_status: 'OUT', injury: { status: 'OUT', fantasy_status: 'OUT', injury_type: null, return_date: null, expected_return_week: 9, reported_at: null } })] },
+    // A core id equal to the sent player's ESPN id must not match him.
+    '3': { roster: [player('999', '111', { position: 'K', nfl_team: 'DAL', injury_status: 'SUSPENSION' })] },
+  } } as never)
+  start()
+  await screen.findByText('O · back wk 9')
+  expect(screen.getByText('RB · DEN')).toBeTruthy()
+  expect(screen.queryByText('K · DAL')).toBeNull()
+  expect(screen.queryByText(/SUSP/)).toBeNull()
+})
+it('keeps a vanished offer on its card rather than the changed-offer alert', async () => {
+  start()
+  await review()
+  vi.mocked(getIncomingTrades).mockResolvedValue([])
+  confirm()
+  await screen.findByText(/cannot be uniquely verified/)
+  expect(screen.queryByText(/changed this offer after you reviewed it/)).toBeNull()
+  expect(publishIncoming).not.toHaveBeenCalled()
+})
 it('a storage failure before POST prevents publication', async () => {
   start()
   await review()
@@ -287,7 +346,7 @@ it('confirmed outcomes remain discoverable after the offer leaves the live list'
   start()
   await review()
   confirm()
-  await screen.findByText(/ESPN has not confirmed it yet/)
+  await screen.findByText(/Queued, not sent to ESPN yet/)
   vi.mocked(getIncomingTrades).mockImplementation(async (_config, status) =>
     status === 'all' ? [{ ...offer, status: 'accepted', decision: { outcome: 'accepted' } }] : [],
   )

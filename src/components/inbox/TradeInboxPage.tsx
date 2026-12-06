@@ -30,6 +30,7 @@ import {
   snapshotAttempts,
   retryReason,
   attemptKey,
+  attemptKind,
 } from './inboxState'
 import type { IncomingTrade } from '../../api/tradeInboxTypes'
 import type { InboxAttempt } from './inboxState'
@@ -148,8 +149,13 @@ export function TradeInboxPage() {
   const rows = query.data ?? []
   const failed = query.isError && !query.data
   const stale = query.isError && Boolean(query.data)
-  const attemptIds = new Set(attempts.map(([id, attempt]) => attempt.transactionId ?? id))
-  const counts = inboxCounts(rows, attemptIds, now)
+  const kinds = new Map(
+    attempts.map(([id, attempt]) => {
+      const transactionId = attempt.transactionId ?? id
+      return [transactionId, attemptKind(attempt, rows.find((r) => r.espn_transaction_id === transactionId))] as const
+    }),
+  )
+  const counts = inboxCounts(rows, kinds, config, currentWeek, now)
   const openCount = rows.filter((r) => r.status === 'open').length
   return (
     <div className="dashboard inbox-page">
@@ -190,30 +196,29 @@ export function TradeInboxPage() {
         </div>
         {!failed && (
           <Alert color="blue" title="Responses are queued, not sent yet">
-            Accept, decline and counter queue a request for review. Nothing changes in ESPN until the
-            result is confirmed here and in Activity.
+            Accept, decline and counter are queued, not sent to ESPN yet. To act on an offer now,
+            respond in ESPN directly.
           </Alert>
         )}
-        {!failed && (
-          <Group justify="space-between" gap="sm" className="inbox-toolbar">
-            <Group gap="lg">
-              <Checkbox
-                label="Show snoozed and dismissed"
-                checked={hidden}
-                onChange={(e) => setHidden(e.currentTarget.checked)}
-              />
-              <Checkbox
-                label="Include past offers"
-                checked={history}
-                onChange={(e) => setHistory(e.currentTarget.checked)}
-              />
-            </Group>
-            <Text size="xs" c="dimmed" span>
-              Offers are checked every two hours, 8 AM–10 PM Central{' '}
-              <InfoTip label="Last checked" href={inboxGlossary.lastChecked.href}>{inboxGlossary.lastChecked.text}</InfoTip>
-            </Text>
+        {/* Kept on failure too, so a filter whose read failed can be turned back off. */}
+        <Group justify="space-between" gap="sm" className="inbox-toolbar">
+          <Group gap="lg">
+            <Checkbox
+              label="Show snoozed and dismissed"
+              checked={hidden}
+              onChange={(e) => setHidden(e.currentTarget.checked)}
+            />
+            <Checkbox
+              label="Include past offers"
+              checked={history}
+              onChange={(e) => setHistory(e.currentTarget.checked)}
+            />
           </Group>
-        )}
+          <Text size="xs" c="dimmed" span>
+            Offers are checked every two hours, 8 AM–10 PM Central{' '}
+            <InfoTip label="Last checked" href={inboxGlossary.lastChecked.href}>{inboxGlossary.lastChecked.text}</InfoTip>
+          </Text>
+        </Group>
         {failed && (
           <ErrorAlert title="Could not load your offers" onRetry={refresh}>
             <Text size="sm">{query.error.message}. Responses are paused until offers load.</Text>
@@ -352,8 +357,11 @@ export function TradeInboxPage() {
                             const copies = latest.filter(
                               (r) => r.espn_transaction_id === row.espn_transaction_id,
                             )
+                            if (copies.length !== 1) {
+                              refresh()
+                              throw new Error('Offer cannot be uniquely verified: it is missing or listed twice. Refresh and review again.')
+                            }
                             if (
-                              copies.length !== 1 ||
                               reviewSignature(copies[0]) !== reviewSignature(row) ||
                               JSON.stringify(copies[0].response) !== JSON.stringify(row.response) ||
                               (copies[0].decision?.comment ?? null) !== (row.decision?.comment ?? null)

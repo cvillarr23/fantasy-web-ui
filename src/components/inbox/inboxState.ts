@@ -148,6 +148,9 @@ export interface InboxAttempt {
   approvedBy: string
   decisionKey?: string
   response?: PublicationReceipt
+  /** Set when the request came back with an error: `failed` when the server refused it (nothing
+   * was queued), `uncertain` when it may or may not have been queued. */
+  outcome?: 'failed' | 'uncertain'
 }
 const prefix = 'fantasy-web-ui.inbox-action.'
 const listeners = new Set<() => void>()
@@ -299,7 +302,24 @@ export function reviewConflict(err: unknown): boolean {
 }
 
 /** A decision is queued and the worker has not reported an ESPN outcome. */
-export const DECISION_QUEUED = "ESPN has not confirmed it yet. Don't respond again in ESPN until it is confirmed."
+export const DECISION_QUEUED = 'Queued, not sent to ESPN yet. To act on this offer now, respond in ESPN directly.'
+
+/** Where a response this browser sent stands: queued (the server took it), retryable (proven to
+ * have failed before publication), failed (refused, nothing queued) or uncertain (no answer). */
+export type AttemptKind = 'queued' | 'retryable' | 'failed' | 'uncertain'
+export function attemptKind(attempt: InboxAttempt, row?: IncomingTrade): AttemptKind {
+  if (row && retryProven(attempt, row)) return 'retryable'
+  if (attempt.response) return 'queued'
+  if (
+    row &&
+    attempt.decisionKey &&
+    row.publications.some(
+      (p) => p.kind === 'decision' && p.status === 'queued' && p.decision_key === attempt.decisionKey,
+    )
+  )
+    return 'queued'
+  return attempt.outcome === 'failed' ? 'failed' : 'uncertain'
+}
 
 /** What a response this browser sent says now: the worker's outcome when it has one, then a
  * matching queued decision, then the message stored with the attempt. */
@@ -320,7 +340,7 @@ export function publicationCopy(p: InboxPublication): string {
   if (p.status === 'queued')
     return p.kind === 'counter'
       ? 'Negotiation queued. No counter is sent to ESPN.'
-      : `Decision queued. ${DECISION_QUEUED}`
+      : 'Decision queued, not sent to ESPN yet. To act on this offer now, respond in ESPN directly.'
   if (p.status === 'pending') return 'Sending or outcome unknown. Do not respond again.'
   return 'Failed before it was sent. Review it again to retry.'
 }
