@@ -249,6 +249,9 @@ export interface LivePlayersResponse {
   players: Record<string, LiveBlock | null>
 }
 
+/** What kind of play a feed item is; a pass play appears once per credited player. */
+export type PlayType = 'rush' | 'reception' | 'pass' | 'turnover' | 'kick' | 'defense' | 'other'
+
 /** One item of GET /v1/matchup/feed: a play, or news on a matchup player. */
 export interface FeedItem {
   type: 'play' | 'news'
@@ -267,6 +270,8 @@ export interface FeedItem {
   clock?: string | null
   text?: string | null
   scoring?: boolean | null
+  /** Absent or null when core has no category for the play. */
+  play_type?: PlayType | null
   /** Null when core can't tell the points this play produced. */
   fantasy_delta?: number | null
   /** Both sides' matchup totals after this play; null or absent when core can't tell. */

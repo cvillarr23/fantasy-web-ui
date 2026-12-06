@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { emptyFeedText, filterFeed } from './feedFilter'
+import { emptyFeedText, filterFeed, hasPlayTypes } from './feedFilter'
 import { newCursors } from './feedFormat'
 import { liveFeedFixture } from './liveFixtures'
 
@@ -34,4 +34,45 @@ it('words the empty state by filter', () => {
 it('finds the items that arrived since the last poll, and none on the first', () => {
   expect(newCursors(undefined, items).size).toBe(0)
   expect([...newCursors(items.slice(2), items)]).toEqual([items[0].cursor, items[1].cursor])
+})
+
+const playTypes = (list: typeof items) => list.map((item) => item.play_type)
+
+it('filters plays by play type and leaves news out', () => {
+  expect(playTypes(filterFeed(items, 'all', 'rushing'))).toEqual(['rush', 'rush'])
+  expect(playTypes(filterFeed(items, 'all', 'receiving'))).toEqual(['reception'])
+  expect(playTypes(filterFeed(items, 'all', 'passing'))).toEqual(['pass'])
+  expect(playTypes(filterFeed(items, 'all', 'turnovers'))).toEqual(['turnover'])
+  expect(filterFeed(items, 'all', 'any')).toHaveLength(items.length)
+})
+
+it('groups kicking and D/ST plays, and skips plays without a play type', () => {
+  const extra = [
+    { ...items[0], cursor: 'k', play_type: 'kick' as const },
+    { ...items[0], cursor: 'd', play_type: 'defense' as const },
+    { ...items[0], cursor: 'o', play_type: 'other' as const },
+    { ...items[0], cursor: 'n', play_type: null },
+  ]
+  expect(filterFeed(extra, 'all', 'special').map((item) => item.cursor)).toEqual(['k', 'd'])
+})
+
+it('combines a play type with the side and touchdown filters', () => {
+  expect(filterFeed(items, 'mine', 'rushing').every((item) => item.side === 'mine')).toBe(true)
+  expect(filterFeed(items, 'touchdowns', 'rushing')).toHaveLength(1)
+  expect(filterFeed(items, 'theirs', 'turnovers')).toEqual([])
+  expect(filterFeed(items, 'news', 'rushing')).toEqual([])
+})
+
+it('knows whether core sent any play type', () => {
+  expect(hasPlayTypes(items)).toBe(true)
+  expect(hasPlayTypes(items.map((item) => ({ ...item, play_type: undefined })))).toBe(false)
+})
+
+it('words the empty state for each play type', () => {
+  expect(emptyFeedText('all', 'rushing')).toBe('No rushing plays yet.')
+  expect(emptyFeedText('all', 'receiving')).toBe('No receiving plays yet.')
+  expect(emptyFeedText('all', 'passing')).toBe('No passing plays yet.')
+  expect(emptyFeedText('all', 'turnovers')).toBe('No turnovers yet.')
+  expect(emptyFeedText('all', 'special')).toBe('No kicking or D/ST plays yet.')
+  expect(emptyFeedText('mine', 'rushing')).toBe('No rushing plays match this filter yet.')
 })
