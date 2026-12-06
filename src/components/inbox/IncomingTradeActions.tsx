@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Alert,
   Button,
@@ -10,17 +10,17 @@ import {
   Textarea,
   TextInput,
 } from '@mantine/core'
-import { Link } from 'react-router-dom'
 import { ApiError, getCurrentWeek } from '../../api/client'
 import { getIncomingTrades, publishIncoming } from '../../api/tradeInbox'
 import { validApprover } from '../../api/tradeApproval'
-import type { DraftConfig } from '../../api/types'
+import type { DraftConfig, TradeContextPlayer } from '../../api/types'
 import type { InboxAction, IncomingTrade } from '../../api/tradeInboxTypes'
 import {
   reviewConflict,
   actionReason,
-  outcomeCopy,
   attemptKey,
+  attemptKind,
+  DECISION_QUEUED,
   decisionKey,
   readAttempt,
   recordAttempt,
@@ -31,7 +31,15 @@ import {
 } from './inboxState'
 import type { InboxAttempt } from './inboxState'
 import { counterLimitReason, useIncomingThread } from './incomingThread'
-import { PlayerSides } from '../player/PlayerSides'
+import { OfferSides } from './OfferSides'
+import { otherItemsText } from './inboxSummary'
+// The page explains a changed offer in its own alert, so the card does not repeat it.
+class OfferChangedError extends Error {
+  constructor() {
+    super('Offer changed or cannot be uniquely verified. Refresh and review again.')
+  }
+}
+
 export function IncomingTradeActions({
   row,
   config,
@@ -39,8 +47,19 @@ export function IncomingTradeActions({
   disabled,
   refresh,
   onOfferChanged,
+  teamName,
+  players,
+  paused = false,
+  extra,
 }: {
   row: IncomingTrade
+  /** The proposing team, for the review dialog. */
+  teamName: string
+  players?: ReadonlyMap<string, TradeContextPlayer>
+  /** The inbox could not refresh: every response waits until it does. */
+  paused?: boolean
+  /** Secondary controls at the end of the row, such as Retry and Snooze or dismiss. */
+  extra?: ReactNode
   config: DraftConfig
   week?: number
   disabled: boolean
@@ -71,19 +90,6 @@ export function IncomingTradeActions({
   }, [])
   const retry = Boolean(attempt && retryProven(attempt, row))
   const blocked = disabled || Boolean(attempt && !retry)
-  const matchedQueue =
-    attempt?.decisionKey &&
-    row.publications.find(
-      (p) =>
-        p.kind === 'decision' && p.status === 'queued' && p.decision_key === attempt.decisionKey,
-    )
-  const workerCopy = outcomeCopy(row)
-  const attemptMessage =
-    workerCopy !== 'Open'
-      ? workerCopy
-      : matchedQueue
-        ? 'Decision queued — ESPN outcome unconfirmed.'
-        : attempt?.message
 
   async function verify(selected: InboxAction, snapshot = reviewed) {
     const [rows, period] = await Promise.all([
@@ -91,10 +97,17 @@ export function IncomingTradeActions({
       selected === 'decline' ? Promise.resolve({ week }) : getCurrentWeek(config.season),
     ])
     const copies = rows.filter((r) => r.espn_transaction_id === row.espn_transaction_id)
-    if (copies.length !== 1 || reviewSignature(copies[0]) !== reviewSignature(snapshot)) {
+    // A vanished or duplicated offer is this card's problem; only a changed one gets the page
+    // alert that compares it with what was reviewed.
+    if (copies.length !== 1) {
+      setAction(null)
+      refresh()
+      throw new Error('Offer cannot be uniquely verified: it is missing or listed twice. Refresh and review again.')
+    }
+    if (reviewSignature(copies[0]) !== reviewSignature(snapshot)) {
       onOfferChanged(snapshot)
       setAction(null)
-      throw new Error('Offer changed or cannot be uniquely verified. Refresh and review again.')
+      throw new OfferChangedError()
     }
     if (selected !== 'decline' && period.week !== week)
       throw new Error('Current week changed. Refresh and review again.')
@@ -117,7 +130,8 @@ export function IncomingTradeActions({
       await verify(selected, row)
       if (active.current) setVerified(true)
     } catch (err) {
-      if (active.current) setError(err instanceof Error ? err.message : 'Verification failed.')
+      if (active.current && !(err instanceof OfferChangedError))
+        setError(err instanceof Error ? err.message : 'Verification failed.')
     } finally {
       lock.current = false
       if (active.current) setBusy(false)
@@ -187,8 +201,8 @@ export function IncomingTradeActions({
         response,
         message:
           action === 'counter'
-            ? 'Negotiation queued — no ESPN counter confirmed. Later outgoing approval is required.'
-            : 'Decision queued — ESPN outcome unconfirmed.',
+            ? 'Negotiation queued. No counter is sent to ESPN; you approve it later with your outgoing proposals.'
+            : DECISION_QUEUED,
       })
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'No verified response received.'
@@ -202,9 +216,15 @@ export function IncomingTradeActions({
               ? `Request rejected — correct input and review again. ${reason}`
               : `Outcome unknown — manual verification required. ${reason}`
       if (sent && marker)
-        recordAttempt(key, status === 422 || reviewConflict(err) ? null : { ...marker, message })
+        recordAttempt(
+          key,
+          status === 422 || reviewConflict(err)
+            ? null
+            : { ...marker, message, outcome: status === 404 ? 'failed' : 'uncertain' },
+        )
       if (reviewConflict(err)) onOfferChanged(reviewed)
-      if (active.current && !reviewConflict(err)) setError(sent ? message : reason)
+      if (active.current && !reviewConflict(err) && !(err instanceof OfferChangedError))
+        setError(sent ? message : reason)
     } finally {
       lock.current = false
       if (active.current) {
@@ -218,13 +238,36 @@ export function IncomingTradeActions({
       refresh()
     }
   }
+  const blockedBy = {
+    queued: 'Another response is already queued for this offer.',
+    failed: 'Your earlier response was not sent. Check it in Activity before responding again.',
+    uncertain: 'Your earlier response has an unknown outcome. Check it in Activity before responding again.',
+  }
+  const reasonList = (['accept', 'decline', 'counter'] as const).flatMap((a) => {
+    const reason = reasonFor(a)
+    return reason ? [[a, reason] as const] : []
+  })
+  // One shared reason (an earlier response still in flight) reads once, not once per button.
+  const reasons = paused
+    ? ['Responses are paused until the inbox refreshes.']
+    : attempt && !retry
+      ? [blockedBy[attemptKind(attempt, row) as 'queued' | 'failed' | 'uncertain']]
+      : reasonList.length === 3 && new Set(reasonList.map(([, r]) => r)).size === 1
+        ? [
+            row.publications.some((p) => p.status === 'pending')
+              ? blockedBy.uncertain
+              : row.publications.some((p) => p.status === 'queued')
+                ? blockedBy.queued
+                : reasonList[0][1],
+          ]
+        : reasonList.map(([a, reason]) => `${a[0].toUpperCase() + a.slice(1)} unavailable: ${reason}`)
   return (
     <Stack gap="xs">
-      <Group>
+      <Group gap="xs" className="inbox-actions">
         {(['accept', 'decline', 'counter'] as const).map((a) => (
           <Button
             key={a}
-            color={a === 'decline' ? 'red' : 'blue'}
+            color={a === 'decline' ? 'red' : undefined}
             variant="light"
             disabled={
               blocked ||
@@ -239,33 +282,17 @@ export function IncomingTradeActions({
             {a[0].toUpperCase() + a.slice(1)}
           </Button>
         ))}
+        <span className="inbox-actions-spacer" />
+        {extra}
       </Group>
-      {(['accept', 'decline', 'counter'] as const).map((a) => {
-        const reason = reasonFor(a)
-        return reason ? (
-          <Text key={a} size="xs">
-            {a[0].toUpperCase() + a.slice(1)} unavailable: {reason}
-          </Text>
-        ) : null
-      })}
-      {attempt && (
-        <Alert color={attempt.response ? 'blue' : 'yellow'}>
-          <Text>
-            {retry
-              ? 'Failed before publication — review the same request again to retry.'
-              : attemptMessage}
-          </Text>
-          {attempt.response && (
-            <Text size="xs">
-              {attempt.response.duplicate ? 'Already queued; no additional request. ' : ''}
-              Tracking ID: {attempt.response.tracking_id}. Approved by{' '}
-              {attempt.response.approved_by} at {attempt.response.approved_at}.
+      {reasons.length > 0 && (
+        <div className="inbox-reasons">
+          {reasons.map((reason) => (
+            <Text key={reason} size="xs" c="dimmed">
+              {reason}
             </Text>
-          )}
-          <Button component={Link} to="/activity?tab=attention" variant="subtle">
-            Verify in Activity
-          </Button>
-        </Alert>
+          ))}
+        </div>
       )}
       {error && !action && !attempt && <Alert color="yellow">{error}</Alert>}
       <Modal
@@ -279,29 +306,34 @@ export function IncomingTradeActions({
         withCloseButton={!busy}
       >
         <Stack>
-          <Text>
+          <Text size="sm" c="dimmed">
             League {config.league_id} · Season {config.season} · Your team {config.team_id} ·
-            Proposer Team {reviewed.proposing_team_id} · Offer {reviewed.espn_transaction_id}
+            Proposer {teamName} (team {reviewed.proposing_team_id}) · ESPN offer{' '}
+            {reviewed.espn_transaction_id}
           </Text>
-          <PlayerSides receive={reviewed.receive_players} send={reviewed.send_players} />
-          <Text fw={600}>Original proposer note</Text>
-          <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-            {reviewed.comment ?? 'No note provided.'}
-          </Text>
+          <div className="inbox-sides inbox-sides-dialog">
+            <OfferSides receive={reviewed.receive_players} send={reviewed.send_players} players={players} showIds />
+          </div>
+          <div>
+            <div className="inbox-note-label">Note from {teamName}</div>
+            <div className="inbox-note">
+              {reviewed.comment ?? <Text span c="dimmed">No note.</Text>}
+            </div>
+          </div>
           {reviewed.other_items.length > 0 && (
-            <Text>Other trade items: {JSON.stringify(reviewed.other_items)}</Text>
+            <Text size="sm">Other items, not scored: {otherItemsText(reviewed.other_items)}</Text>
           )}
           <Alert color="yellow">
             {action === 'counter'
-              ? 'This queues negotiation and staging for later outgoing approval. It does not submit an ESPN counter.'
-              : `Confirming queues ${action} for this exact offer. Responses are disabled in the supplied production configuration. Once enabled, the worker may change a real ESPN trade with this manager.`}
+              ? 'This queues a negotiation. You approve the counter later with your outgoing proposals; nothing is sent to ESPN from here.'
+              : `This queues your ${action} for this exact offer. Once responses are turned on, it will ${action} the trade in ESPN.`}
           </Alert>
           {action === 'counter' ? (
             <Text>Negotiation week: {week}</Text>
           ) : (
             <Textarea
-              label="Response comment"
-              description="Your response note, separate from the proposer’s note. Whitespace at the ends is trimmed."
+              label="Your reply (optional)"
+              description="Sent with your response. Separate from their note."
               value={comment}
               disabled={busy}
               onChange={(e) => {
@@ -312,8 +344,8 @@ export function IncomingTradeActions({
             />
           )}
           <TextInput
-            label="Approver label"
-            description="Self-reported audit label, not a verified account identity."
+            label="Your name"
+            description="Saved with the request for the audit log."
             value={label}
             disabled={busy}
             onChange={(e) => setLabel(e.currentTarget.value)}
@@ -326,7 +358,7 @@ export function IncomingTradeActions({
           />
           {busy && !verified && <Text>Verifying current offer…</Text>}
           {action && error && <Alert color="red">{error}</Alert>}
-          <Group>
+          <Group justify="flex-end">
             <Button variant="default" disabled={busy} onClick={() => setAction(null)}>
               Cancel
             </Button>
@@ -338,7 +370,7 @@ export function IncomingTradeActions({
                 void confirm()
               }}
             >
-              {action === 'counter' ? 'Queue negotiation' : `Confirm ${action} and queue`}
+              {action === 'counter' ? 'Queue negotiation' : `Queue ${action}`}
             </Button>
           </Group>
         </Stack>

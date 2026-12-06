@@ -30,7 +30,7 @@ const retryPath = '/v1/trade/incoming/123/decision/retry'
 
 async function reviewAndConfirm() {
   await userEvent.click(screen.getByRole('button', { name: 'Retry decline' }))
-  await userEvent.type(await screen.findByLabelText(/Approver label/), 'Manager')
+  await userEvent.type(await screen.findByLabelText(/Your name/), 'Manager')
   await userEvent.click(screen.getByLabelText('I reviewed these exact players and notes.'))
   await userEvent.click(screen.getByRole('button', { name: 'Retry decline and queue' }))
 }
@@ -75,7 +75,7 @@ export const OutcomeUnknownError: Story = {
   play: async () => {
     await reviewAndConfirm()
     await expect(await screen.findByText(/Outcome unknown/)).toBeVisible()
-    await expect(screen.getByRole('link', { name: 'Verify in Activity' })).toBeVisible()
+    await expect(screen.getByRole('link', { name: 'Check in Activity ›' })).toBeVisible()
   },
 }
 

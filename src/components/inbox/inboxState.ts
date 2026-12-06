@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { ApiError } from '../../api/client'
 import { retryableResponse } from '../../api/tradeResponseRetry'
 import type { DraftConfig } from '../../api/types'
-import type { InboxAction, IncomingTrade, PublicationReceipt } from '../../api/tradeInboxTypes'
+import type { InboxAction, InboxPublication, IncomingTrade, PublicationReceipt } from '../../api/tradeInboxTypes'
 import { isScoringVersion } from '../tradeScore/tradeScoreFormat'
 export function inboxScope(config: DraftConfig) {
   return `${config.league_id}:${config.team_id}:${config.season}:${config.mode}`
@@ -148,6 +148,9 @@ export interface InboxAttempt {
   approvedBy: string
   decisionKey?: string
   response?: PublicationReceipt
+  /** Set when the request came back with an error: `failed` when the server refused it (nothing
+   * was queued), `uncertain` when it may or may not have been queued. */
+  outcome?: 'failed' | 'uncertain'
 }
 const prefix = 'fantasy-web-ui.inbox-action.'
 const listeners = new Set<() => void>()
@@ -296,4 +299,48 @@ export function reviewConflict(err: unknown): boolean {
     err.status === 409 &&
     err.message.startsWith('The offer changed since it was reviewed')
   )
+}
+
+/** A decision is queued and the worker has not reported an ESPN outcome. */
+export const DECISION_QUEUED = 'Queued, not sent to ESPN yet. To act on this offer now, respond in ESPN directly.'
+
+/** Where a response this browser sent stands: queued (the server took it), retryable (proven to
+ * have failed before publication), failed (refused, nothing queued) or uncertain (no answer). */
+export type AttemptKind = 'queued' | 'retryable' | 'failed' | 'uncertain'
+export function attemptKind(attempt: InboxAttempt, row?: IncomingTrade): AttemptKind {
+  if (row && retryProven(attempt, row)) return 'retryable'
+  if (attempt.response) return 'queued'
+  if (
+    row &&
+    attempt.decisionKey &&
+    row.publications.some(
+      (p) => p.kind === 'decision' && p.status === 'queued' && p.decision_key === attempt.decisionKey,
+    )
+  )
+    return 'queued'
+  return attempt.outcome === 'failed' ? 'failed' : 'uncertain'
+}
+
+/** What a response this browser sent says now: the worker's outcome when it has one, then a
+ * matching queued decision, then the message stored with the attempt. */
+export function attemptStatus(row: IncomingTrade, attempt: InboxAttempt): string {
+  if (retryProven(attempt, row)) return 'Failed before publication — review the same request again to retry.'
+  const workerCopy = outcomeCopy(row)
+  if (workerCopy !== 'Open') return workerCopy
+  const matchedQueue =
+    attempt.decisionKey &&
+    row.publications.some(
+      (p) => p.kind === 'decision' && p.status === 'queued' && p.decision_key === attempt.decisionKey,
+    )
+  return matchedQueue ? DECISION_QUEUED : attempt.message
+}
+
+/** One line per publication the worker recorded for the offer. */
+export function publicationCopy(p: InboxPublication): string {
+  if (p.status === 'queued')
+    return p.kind === 'counter'
+      ? 'Negotiation queued. No counter is sent to ESPN.'
+      : 'Decision queued, not sent to ESPN yet. To act on this offer now, respond in ESPN directly.'
+  if (p.status === 'pending') return 'Sending or outcome unknown. Do not respond again.'
+  return 'Failed before it was sent. Review it again to retry.'
 }

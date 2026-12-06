@@ -7,7 +7,8 @@ import { retryableResponse, retryIncomingDecision } from '../../api/tradeRespons
 import type { InboxResponse, RetryReceipt } from '../../api/tradeResponseRetry'
 import { readAttempt, recordAttempt, saveAttempt, useAttempt, reviewConflict } from './inboxState'
 import type { InboxAttempt } from './inboxState'
-import { PlayerSides } from '../player/PlayerSides'
+import { OfferSides } from './OfferSides'
+import { otherItemsText } from './inboxSummary'
 
 export interface RetryableOffer {
   review_token: string
@@ -187,7 +188,7 @@ export function RetryResponseButton({
         <Alert color={outcome?.color ?? 'yellow'}>
           <Text>{message}</Text>
           <Button component={Link} to="/activity?tab=attention" variant="subtle">
-            Verify in Activity
+            Check in Activity ›
           </Button>
         </Alert>
       )}
@@ -202,35 +203,36 @@ export function RetryResponseButton({
         withCloseButton={!busy}
       >
         <Stack>
-          <Text>
-            Proposer Team {offer.proposing_team_id} · Offer {offer.espn_transaction_id} · Worker
-            response {response.id}
+          <Text size="sm" c="dimmed">
+            Team {offer.proposing_team_id} · ESPN offer {offer.espn_transaction_id} · Response{' '}
+            {response.id}
           </Text>
-          <PlayerSides receive={offer.receive_players} send={offer.send_players} />
-          <Text fw={600}>Original proposer note</Text>
+          <div className="inbox-sides inbox-sides-dialog">
+            <OfferSides receive={offer.receive_players} send={offer.send_players} showIds />
+          </div>
+          <Text fw={600}>Their note</Text>
           <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {offer.comment ?? 'No note provided.'}
           </Text>
           {offer.other_items.length > 0 && (
-            <Text>Other trade items: {JSON.stringify(offer.other_items)}</Text>
+            <Text size="sm">Other items, not scored: {otherItemsText(offer.other_items)}</Text>
           )}
-          <Text fw={600}>Previously approved response comment</Text>
+          <Text fw={600}>Your earlier reply</Text>
           <Text
             data-testid="retry-response-comment"
             style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
           >
-            {offer.responseComment ?? 'No stored response comment.'}
+            {offer.responseComment ?? 'No reply.'}
           </Text>
           <Alert color="yellow">
             {kind === 'rejected'
               ? `ESPN rejected the earlier ${action}, so it was not processed. Retrying queues the same ${action} and response comment again.`
               : `The earlier ${action} may already have reached ESPN. Retry only after checking ESPN shows this offer still pending and unanswered. The worker checks again before sending.`}{' '}
-            Responses are disabled in the supplied production configuration; queueing does not
-            confirm an ESPN outcome.
+            Queueing does not confirm an ESPN outcome.
           </Alert>
           <TextInput
-            label="Approver label"
-            description="Self-reported audit label, not a verified account identity."
+            label="Your name"
+            description="Saved with the request for the audit log."
             value={label}
             disabled={busy || done}
             onChange={(e) => setLabel(e.currentTarget.value)}
@@ -256,7 +258,7 @@ export function RetryResponseButton({
                 Close
               </Button>
               <Button component={Link} to="/activity?tab=attention" variant="subtle">
-                Verify in Activity
+                Check in Activity ›
               </Button>
             </Group>
           ) : (
