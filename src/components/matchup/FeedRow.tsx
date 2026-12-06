@@ -16,6 +16,13 @@ function Delta({ item }: { item: FeedItem }) {
   return <span className={`feed-delta ${tone}`}>{formatNumber(delta, { signed: true })}</span>
 }
 
+/** The matchup score after a play, such as "GRG 66.3 – 62.1 LKH"; nothing where core sent none. */
+function Score({ item, teams }: { item: FeedItem; teams: FeedContext['teams'] }) {
+  if (item.type !== 'play' || !item.score_after) return null
+  const { mine, theirs } = item.score_after
+  return <span className="feed-score">{teams.mine} {formatNumber(mine)} – {formatNumber(theirs)} {teams.theirs}</span>
+}
+
 /** Team chips and lineup slots for each side; omitted where the row's context says it already. */
 export interface FeedContext {
   /** Short labels for our team and the opponent, such as team initials. */
@@ -53,6 +60,7 @@ export function FeedRow({ item, fresh, onOpenPlayer, showGame = true, context }:
         </button>{' '}
         <span>{feedText(item)}</span>
         {showGame && item.game_label && <span className="feed-game">{item.game_label}</span>}
+        {context && <Score item={item} teams={context.teams} />}
         {slot && context?.onShowPlayer && (
           <button type="button" className="feed-show" onClick={() => context.onShowPlayer?.(item)}
             aria-label={`Show ${item.player_name ?? 'this player'} in ${item.side === 'mine' ? 'your lineup' : "the opponent's lineup"}`}>

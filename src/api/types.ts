@@ -269,6 +269,8 @@ export interface FeedItem {
   scoring?: boolean | null
   /** Null when core can't tell the points this play produced. */
   fantasy_delta?: number | null
+  /** Both sides' matchup totals after this play; null or absent when core can't tell. */
+  score_after?: { mine: number; theirs: number } | null
   news_id?: number | null
   source?: string | null
   headline?: string | null

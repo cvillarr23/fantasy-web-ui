@@ -57,11 +57,11 @@ export function liveMatchupFixture(scenario: LiveScenario, updatedAt: string = n
   return matchup
 }
 
-function play(n: number, side: 'mine' | 'theirs', name: string, text: string, label: string, clock: string, delta: number | null, scoring = false): FeedItem {
+function play(n: number, side: 'mine' | 'theirs', name: string, text: string, label: string, clock: string, delta: number | null, scoring = false, scoreAfter: { mine: number; theirs: number } | null = null): FeedItem {
   return {
     type: 'play', cursor: `play-${n}`, at: `2026-10-18T17:${String(60 - n).padStart(2, '0')}:00Z`, player_id: `p${n}`, espn_id: null,
     player_name: name, position: null, team: null, side, play_id: `${n}`, event_id: 'e1', game_label: label,
-    period: 3, clock, text, scoring, fantasy_delta: delta,
+    period: 3, clock, text, scoring, fantasy_delta: delta, score_after: scoreAfter,
   }
 }
 
@@ -73,8 +73,8 @@ function news(side: 'mine' | 'theirs', name: string, headline: string): FeedItem
 }
 
 const SUNDAY_FEED: FeedItem[] = [
-  play(1, 'mine', 'Sample Runner A', '12-yd run to TB 12', 'TB 14 – 17 ATL', '8:42', 1.2),
-  play(2, 'theirs', 'Rival Receiver A', '24-yd TD reception', 'TB 14 – 17 ATL', '9:15', 8.4, true),
+  play(1, 'mine', 'Sample Runner A', '12-yd run to TB 12', 'TB 14 – 17 ATL', '8:42', 1.2, false, { mine: 66.3, theirs: 62.1 }),
+  play(2, 'theirs', 'Rival Receiver A', '24-yd TD reception', 'TB 14 – 17 ATL', '9:15', 8.4, true, { mine: 65.1, theirs: 62.1 }),
   news('theirs', 'Rival Receiver B', 'Questionable to return with an ankle injury, per ESPN'),
   play(3, 'mine', 'Sample Receiver A', 'Fumble, recovered by BUF', 'MIA 20 – 31 BUF', '2:11', -2),
   play(4, 'mine', 'Sample Runner A', '3-yd TD run', 'TB 14 – 17 ATL', '6:20', 6.3, true),

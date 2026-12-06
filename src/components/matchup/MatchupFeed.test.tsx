@@ -146,3 +146,16 @@ it('labels each row with its team and lineup slot, and jumps to the player', () 
   // No ESPN id: no slot and nothing to jump to. The core id is never used in its place.
   expect(within(unknown).queryByRole('button', { name: /^Show / })).toBeNull()
 })
+
+it('shows the running score under a play when core sent one, mine first', () => {
+  const context = { teams: { mine: 'GRG', theirs: 'LKH' }, slots: {} }
+  render(<MantineProvider><MatchupFeed items={items} onOpenPlayer={vi.fn()} context={context} /></MantineProvider>)
+  expect(screen.getByText('GRG 66.3 – 62.1 LKH')).toBeTruthy()
+  // Plays without score_after and news rows get no score line.
+  expect(document.querySelectorAll('.feed-score')).toHaveLength(2)
+})
+
+it('shows no score line without team labels', () => {
+  renderFeed()
+  expect(document.querySelector('.feed-score')).toBeNull()
+})
