@@ -159,3 +159,24 @@ it('shows no score line without team labels', () => {
   renderFeed()
   expect(document.querySelector('.feed-score')).toBeNull()
 })
+
+it('hides the play-type row when core sent no play type', () => {
+  renderFeed(items.map((item) => ({ ...item, play_type: undefined })))
+  expect(screen.queryByRole('group', { name: 'Filter by play type' })).toBeNull()
+})
+
+it('filters by play type, combined with the side filter, and words each empty state', () => {
+  renderFeed()
+  const row = within(screen.getByRole('group', { name: 'Filter by play type' }))
+  expect(row.getAllByRole('button').map((button) => button.textContent)).toEqual(
+    ['Any play', 'Rushing', 'Receiving', 'Passing', 'Turnovers', 'Kicking & D/ST'])
+  fireEvent.click(row.getByRole('button', { name: 'Rushing' }))
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Opponent' }))
+  expect(screen.getByText('No rushing plays match this filter yet.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'All' }))
+  fireEvent.click(row.getByRole('button', { name: 'Kicking & D/ST' }))
+  expect(screen.getByText('No kicking or D/ST plays yet.')).toBeTruthy()
+  fireEvent.click(row.getByRole('button', { name: 'Any play' }))
+  expect(screen.getAllByRole('listitem')).toHaveLength(items.length)
+})

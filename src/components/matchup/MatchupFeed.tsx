@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FeedItem } from '../../api/types'
-import { emptyFeedText, FEED_FILTERS, filterFeed, type FeedFilter } from './feedFilter'
+import { emptyFeedText, FEED_FILTERS, filterFeed, hasPlayTypes, PLAY_TYPE_FILTERS, type FeedFilter, type PlayTypeFilter } from './feedFilter'
 import { FeedRow, type FeedContext } from './FeedRow'
 import { useFreshCursors } from './useFreshCursors'
 
@@ -15,8 +15,12 @@ interface Props {
  * since the previous poll are highlighted briefly. */
 export function MatchupFeed({ items, onOpenPlayer, context }: Props) {
   const [filter, setFilter] = useState<FeedFilter>('all')
+  const [chosenPlayType, setPlayType] = useState<PlayTypeFilter>('any')
   const fresh = useFreshCursors(items)
-  const shown = filterFeed(items, filter)
+  const showPlayTypes = hasPlayTypes(items)
+  // A play type only applies while the row offering it is visible.
+  const playType = showPlayTypes ? chosenPlayType : 'any'
+  const shown = filterFeed(items, filter, playType)
 
   return (
     <section className="matchup-feed" aria-label="Live feed">
@@ -27,8 +31,17 @@ export function MatchupFeed({ items, onOpenPlayer, context }: Props) {
           </button>
         ))}
       </div>
+      {showPlayTypes && (
+        <div className="feed-filters" role="group" aria-label="Filter by play type">
+          {PLAY_TYPE_FILTERS.map(({ value, label }) => (
+            <button key={value} type="button" className="feed-pill" aria-pressed={playType === value} onClick={() => setPlayType(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {shown.length === 0 ? (
-        <p className="feed-empty">{emptyFeedText(filter)}</p>
+        <p className="feed-empty">{emptyFeedText(filter, playType)}</p>
       ) : (
         <ul className="feed-list">
           {shown.map((item) => <FeedRow key={item.cursor} item={item} fresh={fresh.has(item.cursor)} onOpenPlayer={onOpenPlayer} context={context} />)}
