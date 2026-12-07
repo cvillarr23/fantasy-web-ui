@@ -95,7 +95,6 @@ export function actionDetail(action: ActivityAction) {
     case 'waiver_actions': return [
       text(p.team),
       p.drop_player_id ? 'with a drop' : 'no drop',
-      p.after_tracking_id ? 'after an IR move' : undefined,
       p.dry_run === true ? 'dry run' : undefined,
     ].filter(Boolean).join(' · ')
     case 'lineup_updates': {

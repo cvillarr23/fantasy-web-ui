@@ -25,10 +25,10 @@ export function activityAction(overrides: Partial<ActivityAction> = {}): Activit
 
 const lineup = (swaps: Record<string, unknown>[]) => ({ team_id: '7', optimized_swaps: swaps })
 
-/** One page of submissions: two that need attention, work in progress, a held claim,
+/** One page of submissions, shaped like core's list rows: three that need attention, work in progress, a held claim,
  * finished work and imported historical runs. */
 export function activityPage(): ActivityAction[] {
-  return [
+  const rows = [
     activityAction({
       id: 'trk_refused', execution: 'skipped', outcome: 'rejected', unread: true, updated_at: ago(10), created_at: ago(12),
       evidence: { message: "ESPN refused the claim: roster is full after Tuesday's lineup move." },
@@ -41,6 +41,14 @@ export function activityPage(): ActivityAction[] {
         { kind: 'swap', add_player_name: 'Jordan Avery', drop_player_name: 'Dev Okafor', slot: 'WR2' },
         { kind: 'ir', player_name: 'Theo Brandt', slot: 'IR' },
       ]),
+    }),
+    // A list row as core sends it: no timeline, only the manual-check flag. The worker marked
+    // it permanent, but ESPN may still have applied it.
+    activityAction({
+      id: 'trk_response', kind: 'trade_responses', title: 'trade responses · Background task', execution: 'failed', outcome: 'unknown',
+      updated_at: ago(40), created_at: ago(41), manual_verification_required: true, events: [],
+      payload: { action: 'accept', espn_transaction_id: '41207' },
+      evidence: { permanent: true, message: 'ESPN timed out after the accept was sent.' },
     }),
     activityAction({
       id: 'trk_offer', kind: 'trade_submissions', title: 'trade submissions · Background task', execution: 'running', outcome: 'unknown',
@@ -73,6 +81,8 @@ export function activityPage(): ActivityAction[] {
       payload: { historical: true, recorded_status: 'failure', player_name: 'Marcus Hale' },
     }),
   ]
+  // Core lists newest submissions first.
+  return rows.sort((a, b) => b.created_at.localeCompare(a.created_at))
 }
 
 /** What core's attention list returns for that page: failures, unconfirmed work older than
@@ -99,7 +109,7 @@ export const activitySessions = (): { items: LlmSession[] } => ({
 
 /** The lineup submission that went unconfirmed, as its detail page reads it. */
 export const unconfirmedDetail = () => activityAction({
-  ...activityPage()[1],
+  ...activityPage().find((a) => a.id === 'trk_lineup')!,
   evidence: {
     items: [{ player: '4040', kind: 'move', confirmed: false }],
     source: 'ESPN current roster',

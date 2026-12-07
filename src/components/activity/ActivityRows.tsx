@@ -20,7 +20,14 @@ function rowSub(title: string, kind: string, detail: string) {
   return [title.startsWith(bot) ? '' : bot, detail].filter(Boolean).join(' · ')
 }
 
-/** Dense rows grouped by day: a table-like list on desktop, stacked on phones. */
+/** When it last changed: the time, with the day too when that isn't the row's group day. */
+function updated(action: { created_at: string; updated_at: string }) {
+  const day = dayLabel(action.updated_at)
+  return day === dayLabel(action.created_at) ? shortTime(action.updated_at) : `${day} ${shortTime(action.updated_at)}`
+}
+
+/** Dense rows grouped by the day each was submitted, in core's order, so polling never moves
+ * a row between groups: a table-like list on desktop, stacked on phones. */
 export function ActivityList({ entries }: { entries: ActionEntry[] }) {
   return (
     <div className="activity-list">
@@ -32,8 +39,8 @@ export function ActivityList({ entries }: { entries: ActionEntry[] }) {
         <span className="activity-num">Attempts</span>
       </div>
       {entries.map(({ action, status }, i) => {
-        const label = dayLabel(action.updated_at)
-        const heading = i === 0 || dayLabel(entries[i - 1].action.updated_at) !== label ? label : null
+        const label = dayLabel(action.created_at)
+        const heading = i === 0 || dayLabel(entries[i - 1].action.created_at) !== label ? label : null
         const detail = actionDetail(action)
         const title = actionTitle(action)
         return (
@@ -50,7 +57,7 @@ export function ActivityList({ entries }: { entries: ActionEntry[] }) {
                 <span className="activity-row-sub">{rowSub(title, action.kind, detail)}</span>
               </span>
               <span className="activity-row-status"><ActionStatusBadge status={status} /></span>
-              <span className="activity-row-when">{shortTime(action.updated_at)}</span>
+              <span className="activity-row-when">{updated(action)}</span>
               <span className="activity-num">{action.attempts}</span>
             </Link>
           </Fragment>
@@ -84,7 +91,10 @@ export function AttentionCard({ entry }: { entry: ActionEntry }) {
     <article className={`activity-attention-card activity-attention-${status.state}`} aria-label={title}>
       <Group justify="space-between" align="flex-start" wrap="nowrap" gap="xs">
         <div className="activity-attention-title">
-          <Text fw={600} c="var(--text-h)">{title}</Text>
+          <Text fw={600} c="var(--text-h)">
+            {action.unread && <span className="activity-dot activity-dot-unread activity-dot-inline" aria-label="Unread" role="img" />}
+            {title}
+          </Text>
           {detail && <Text size="xs">{detail}</Text>}
           <Text size="xs" c="dimmed">
             {botLabel(action.kind)} · {dayLabel(action.updated_at)} {shortTime(action.updated_at)} · {attemptsLabel(action.attempts)}

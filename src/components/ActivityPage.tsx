@@ -24,7 +24,8 @@ import { RunsPanel } from './RunsPanel'
 import { statusLabel } from './runFormat'
 import {
   actionStatus,
-  isActiveAction,
+  botStatus,
+  inProgress,
   isHistorical,
   matchesStatus,
   needsAttention,
@@ -134,16 +135,11 @@ function BackgroundBots({ bots }: { bots: BotRow[] }) {
       </summary>
       <div className="activity-bots">
         {bots.map((bot) => {
-          const latest = {
-            id: bot.kind, kind: bot.kind, title: bot.title, execution: bot.execution, outcome: bot.outcome,
-            created_at: bot.updated_at, updated_at: bot.updated_at, attempts: 0, unread: false, evidence: {}, events: [],
-            payload: { historical: bot.title.startsWith('Historical run') },
-          } satisfies ActivityAction
           return (
             <div className="activity-bot" key={bot.kind}>
               <Group justify="space-between" gap="xs">
                 <Text fw={600} c="var(--text-h)">{botLabel(bot.kind)}</Text>
-                <ActionStatusBadge status={actionStatus(latest)} />
+                <ActionStatusBadge status={botStatus(bot)} />
               </Group>
               <Text size="xs" c="dimmed">
                 {bot.active_count ? `${bot.active_count} working now · ` : 'Last run · '}
@@ -259,9 +255,10 @@ export function ActivityPage() {
   const now = actions.dataUpdatedAt
   const pageItems = actions.data?.items ?? []
   const historical = attentionMode ? [] : pageItems.filter(isHistorical)
-  // Core's attention list also holds held claims and imported runs, neither of which a
-  // person can act on.
-  const current = toEntries(pageItems.filter((a) => !isHistorical(a) && (!attentionMode || !isHeldAction(a))), now)
+  // Core's attention list holds every unconfirmed row older than five minutes, held claims
+  // and imported runs included; keep the ones a person has to act on, as the section does.
+  const current = toEntries(pageItems.filter((a) => !isHistorical(a)), now)
+    .filter((e) => !attentionMode || needsAttention(e.status))
   const attentionEntries = toEntries(attention.data?.items ?? [], now).filter((e) => needsAttention(e.status))
   const term = search.trim().toLowerCase()
   const visible = current.filter(({ action, status }) =>
@@ -435,7 +432,7 @@ interface PillsProps {
 
 /** Summary counts for the page that is loaded. Loading and failed counts say so. */
 function SummaryPills({ actions, attention, attentionCount, attentionMode, current, onProgress }: PillsProps) {
-  const inProgress = current.filter((e) => isActiveAction(e.action) || e.status.state === 'held').length
+  const moving = current.filter((e) => inProgress(e.status)).length
   const unread = current.filter((e) => e.action.unread).length
   const more = (attention.data?.items.length ?? 0) >= PAGE_SIZE ? '+' : ''
   return (
@@ -455,7 +452,7 @@ function SummaryPills({ actions, attention, attentionCount, attentionMode, curre
             </Badge>
           )}
           <Badge component="button" type="button" onClick={onProgress} size="lg" variant="light" color="blue">
-            {inProgress} in progress
+            {moving} in progress
           </Badge>
           {unread > 0 && <Badge size="lg" variant="light" color="clay">{unread} unread</Badge>}
           <Badge size="lg" variant="outline" color="gray">Last checked {shortTime(actions.dataUpdatedAt)}</Badge>
@@ -586,9 +583,9 @@ export function ActionDetailPage() {
                   ? 'This run was imported from the old run log, which recorded only whether the bot ran.'
                   : 'Sending to ESPN and confirming the change are tracked separately.'}
             </Text>
-            {status.reason && (status.state === 'check' || status.state === 'refused') && !dependency && (
+            {status.reason && ['check', 'refused', 'failed'].includes(status.state) && (
               <Alert color={status.state === 'check' ? 'yellow' : 'red'}
-                title={status.state === 'check' ? "ESPN hasn't confirmed this" : 'ESPN or the worker refused this'}>
+                title={status.state === 'check' ? "ESPN hasn't confirmed this" : status.state === 'failed' ? 'The bot failed' : 'ESPN or the worker refused this'}>
                 <Text size="sm">{status.reason}</Text>
               </Alert>
             )}

@@ -52,7 +52,7 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Submissions & sessions' })).toBeVisible()
-    await expect(await canvas.findByRole('link', { name: '2 need attention' })).toHaveAttribute('href', '#attention')
+    await expect(await canvas.findByRole('link', { name: '3 need attention' })).toHaveAttribute('href', '#attention')
     await expect(canvas.getByText('3 unread')).toBeVisible()
     const attention = within(canvas.getByRole('region', { name: 'Needs attention' }))
     const refused = within(attention.getByRole('article', { name: 'Claim Rico Danvers' }))
@@ -62,6 +62,10 @@ export const Default: Story = {
     const unconfirmed = within(attention.getByRole('article', { name: 'Lineup · 3 moves' }))
     await expect(unconfirmed.getByText('Check ESPN')).toBeVisible()
     await expect(unconfirmed.getByRole('link', { name: 'Open ESPN ↗' })).toBeVisible()
+    // Core's manual-check flag wins over a permanent failure: ESPN may have applied it.
+    const response = within(attention.getByRole('article', { name: 'Trade responses' }))
+    await expect(response.getByText('Check ESPN')).toBeVisible()
+    await expect(response.getByText('ESPN timed out after the accept was sent.')).toBeVisible()
     // One status per row in the shared words, never the raw execution and outcome.
     const list = within(canvas.getByRole('region', { name: 'All submissions' }))
     await expect(list.getByRole('link', { name: 'Claim Joel Imari, Held for IR move, unread' })).toHaveAttribute('href', '/activity/actions/trk_held')

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MantineProvider } from '@mantine/core'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { ActivityIndicator, ActivityPage, ActionDetailPage } from './ActivityPage'
 import { request } from '../api/client'
-import { getActions, getAction, markActivityRead } from '../api/dashboard'
+import { checkAction, getActions, getAction, markActivityRead } from '../api/dashboard'
 import { queryClient, invalidateRoster } from '../api/queryClient'
 vi.mock('../api/dashboard', () => ({
   getActions: vi.fn(),
@@ -138,4 +138,51 @@ it('shows the attention empty state when the entire page is held', async () => {
   render(<QueryClientProvider client={queryClient}><MantineProvider><MemoryRouter initialEntries={['/activity?tab=attention']}><ActivityPage /></MemoryRouter></MantineProvider></QueryClientProvider>)
   await screen.findByText('No items need attention on this page.')
   expect(screen.queryByText('Waiver claim')).toBeNull()
+})
+
+function renderList(path = '/activity') {
+  render(<QueryClientProvider client={queryClient}><MantineProvider><MemoryRouter initialEntries={[path]}><ActivityPage /></MemoryRouter></MantineProvider></QueryClientProvider>)
+}
+
+// Core's attention list holds every unconfirmed row older than five minutes; only some of
+// them need a person.
+function attentionRows() {
+  const old = new Date(Date.now() - 60 * 60_000).toISOString()
+  const recent = new Date(Date.now() - 6 * 60_000).toISOString()
+  return [
+    ...Array.from({ length: 5 }, (_, i) => ({ ...action, id: `refused-${i}`, unread: false, execution: 'skipped', outcome: 'rejected', payload: { name: `Refused ${i}` } })),
+    { ...action, id: 'stuck', unread: false, kind: 'lineup_updates', execution: 'running', outcome: 'unknown', updated_at: old, payload: {} },
+    { ...action, id: 'sending', unread: false, kind: 'lineup_updates', execution: 'submitted', outcome: 'unknown', updated_at: recent, payload: {} },
+    { ...action, id: 'claim', unread: false, execution: 'submitted', outcome: 'unknown', updated_at: old, payload: { name: 'Pending claim' } },
+    { ...chained(), id: 'held', payload: { name: 'Held claim' } },
+  ]
+}
+
+it('opens exactly as many rows as the Show all button counts', async () => {
+  vi.mocked(getActions).mockImplementation(async (_offset, attention) => ({ items: attention ? attentionRows() : [action] }))
+  renderList()
+  fireEvent.click(await screen.findByRole('button', { name: 'Show all 6 that need attention ›' }))
+  await screen.findByRole('heading', { level: 2, name: 'Needs attention' })
+  await waitFor(() => expect(screen.getAllByRole('link', { name: /, (Refused|Check ESPN)$/ })).toHaveLength(6))
+  expect(screen.queryByRole('link', { name: /Pending claim/ })).toBeNull()
+  expect(screen.queryByRole('link', { name: /Held claim/ })).toBeNull()
+})
+
+it('counts the in-progress pill with the same rule as the In progress filter', async () => {
+  vi.mocked(getActions).mockImplementation(async (_offset, attention) => ({ items: attention ? [] : attentionRows() }))
+  renderList()
+  fireEvent.click(await screen.findByRole('button', { name: '3 in progress' }))
+  await waitFor(() => expect(screen.getAllByRole('link', { name: /, (Sending to ESPN|Waiting for waivers|Held for IR move)/ })).toHaveLength(3))
+  expect(screen.queryByRole('link', { name: /Refused 0/ })).toBeNull()
+})
+
+it('runs Check status from an attention card', async () => {
+  const refused = { ...action, id: 'refused-1', execution: 'skipped', outcome: 'rejected', payload: { name: 'Rico Danvers' } }
+  vi.mocked(getActions).mockImplementation(async (_offset, attention) => ({ items: attention ? [refused] : [refused] }))
+  vi.mocked(checkAction).mockResolvedValue({ ...refused, outcome: 'verified_complete' })
+  renderList()
+  const card = await screen.findByRole('article', { name: 'Claim Rico Danvers' })
+  fireEvent.click(within(card).getByRole('button', { name: 'Check status' }))
+  await waitFor(() => expect(checkAction).toHaveBeenCalledWith('refused-1'))
+  await waitFor(() => expect(invalidateRoster).toHaveBeenCalled())
 })
