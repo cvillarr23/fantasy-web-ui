@@ -76,7 +76,7 @@ it('seeds completed history and invalidates once for newly verified actions', as
 it('refreshes unread indicators after marking read', async () => {
   vi.mocked(markActivityRead).mockResolvedValue({ status: 'read' })
   start(true)
-  await screen.findByRole('heading', { name: 'Waiver' })
+  await screen.findByRole('heading', { name: 'Waiver claim' })
   vi.mocked(getActions).mockResolvedValue({ items: [{ ...action, unread: false }] })
   fireEvent.click(screen.getByRole('button', { name: 'Mark read' }))
   await waitFor(() => expect(screen.queryByRole('link', { name: /1 unread/ })).toBeNull())
@@ -122,12 +122,12 @@ it.each(['parent_skipped', 'parent_rejected', 'parent_failed_permanently', 'hold
 })
 
 it('filters held claims from attention while preserving pagination and released failures', async () => {
-  const held = Array.from({ length: 49 }, (_, i) => ({ ...chained(), id: String(i), title: `Held ${i}` }))
-  const released = { ...chained('dependency_verified'), id: 'released', title: 'Released claim', execution: 'failed' }
+  const held = Array.from({ length: 49 }, (_, i) => ({ ...chained(), id: String(i), payload: { name: `Held ${i}` } }))
+  const released = { ...chained('dependency_verified'), id: 'released', payload: { name: 'Released' }, execution: 'failed' }
   vi.mocked(getActions).mockResolvedValue({ items: [...held, released] })
   render(<QueryClientProvider client={queryClient}><MantineProvider><MemoryRouter initialEntries={['/activity?tab=attention']}><ActivityPage /></MemoryRouter></MantineProvider></QueryClientProvider>)
-  await screen.findByText('Released claim')
-  expect(screen.queryByText('Held 0')).toBeNull()
+  await screen.findByText('Claim Released')
+  expect(screen.queryByText('Claim Held 0')).toBeNull()
   expect(getActions).toHaveBeenCalledWith(0, true)
   fireEvent.click(screen.getByRole('button', { name: 'Next' }))
   await waitFor(() => expect(getActions).toHaveBeenCalledWith(50, true))
@@ -137,5 +137,5 @@ it('shows the attention empty state when the entire page is held', async () => {
   vi.mocked(getActions).mockResolvedValue({ items: [chained()] })
   render(<QueryClientProvider client={queryClient}><MantineProvider><MemoryRouter initialEntries={['/activity?tab=attention']}><ActivityPage /></MemoryRouter></MantineProvider></QueryClientProvider>)
   await screen.findByText('No items need attention on this page.')
-  expect(screen.queryByText('Waiver')).toBeNull()
+  expect(screen.queryByText('Waiver claim')).toBeNull()
 })

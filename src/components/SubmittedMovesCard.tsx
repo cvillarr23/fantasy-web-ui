@@ -1,13 +1,12 @@
 import { Link } from 'react-router-dom'
 import { Badge, Button, Group, Text } from '@mantine/core'
 import type { BatchStatus, SubmittedBatch } from './submittedMoves'
+import { ACTION_BADGES } from './activity/actionStatus'
 
+// The same labels and colours as the Submissions & sessions page.
 const BADGES: Record<BatchStatus['state'], { label: string; color: string }> = {
-  queued: { label: 'Queued', color: 'gray' },
-  sending: { label: 'Sending to ESPN', color: 'blue' },
-  done: { label: 'Done', color: 'teal' },
-  refused: { label: 'Refused', color: 'red' },
-  stuck: { label: 'Check ESPN', color: 'yellow' },
+  ...ACTION_BADGES,
+  stuck: ACTION_BADGES.check,
 }
 
 const time = (value: string) => new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })

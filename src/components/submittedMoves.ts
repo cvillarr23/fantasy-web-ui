@@ -1,5 +1,6 @@
 import type { ActivityAction } from '../api/dashboard'
 import type { Spot } from './lineupModel'
+import { evidenceMessage } from './activity/actionStatus'
 
 /** One Submit: what was sent, and the Activity action that tracks it. */
 export interface SubmittedBatch {
@@ -21,13 +22,6 @@ export interface BatchStatus {
 }
 
 const REFUSED_OUTCOMES = new Set(['rejected', 'cancelled', 'expired'])
-
-function evidenceMessage(action: ActivityAction): string | undefined {
-  const message = action.evidence?.message
-  if (typeof message === 'string' && message.trim()) return message
-  const event = [...(action.events ?? [])].reverse().find((e) => typeof e.detail?.message === 'string')
-  return event ? String(event.detail.message) : undefined
-}
 
 /** How long a submit may stay queued or sending before the page stops waiting on it. A message
  * the worker dead-lettered, or a failure it never marked permanent, would otherwise lock its
