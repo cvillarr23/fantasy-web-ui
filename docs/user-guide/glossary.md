@@ -82,3 +82,21 @@ One number for how much a trade changes your team's value over the scored weeks,
 ## Last checked
 
 When the app last saw an offer in ESPN. Incoming offers are checked every two hours from 8 AM to 10 PM Central. **Refresh** reloads what the app has stored; it does not ask ESPN for new offers, so a new offer can take up to the next check to appear.
+
+## Submission status
+
+Where something a bot sent to ESPN stands, on **Submissions & sessions** and the Gameday Submitted moves card. Sending a change and confirming it on ESPN are tracked separately.
+
+- **Queued**: waiting for the worker to pick it up.
+- **Sending to ESPN**: the worker is sending it, retrying a short failure, or the app is checking your roster for it.
+- **Done**: the change was confirmed on your ESPN roster. **Finished** is used instead for bots that have nothing on ESPN to confirm, such as the trade inbox check.
+- **Refused**: ESPN or the worker turned it down, and nothing changed.
+- **Check ESPN**: it was sent but not confirmed within 20 minutes, or the worker could not tell whether ESPN applied it. Look at your roster on ESPN before sending it again.
+- **Held for IR move**: a waiver claim waiting for its IR move to be confirmed. It has not been sent.
+- **No evidence**: a historical run imported from the old run log, which recorded only whether the bot ran.
+
+**Attempts** counts how many times the worker tried to send it.
+
+## Verification evidence
+
+What the app saw on your ESPN roster the last time it checked a submission, such as whether the added player is on your roster and the dropped player is gone. **Check status** runs that check again right away.

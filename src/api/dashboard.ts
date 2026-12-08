@@ -11,6 +11,9 @@ export interface ActivityAction {
   unread: boolean
   payload: Record<string, unknown>
   evidence: Record<string, unknown>
+  /** The worker could not tell whether ESPN applied it. List rows carry only IR-hold events,
+   * so core reports this flag on each row; older cores omit it. */
+  manual_verification_required?: boolean
   events?: { id: number; stage: string; detail: Record<string, unknown>; created_at: string }[]
   sessions?: { id: string; title: string; status: string }[]
 }
