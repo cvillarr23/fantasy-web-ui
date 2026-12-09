@@ -1,4 +1,5 @@
 import { request } from './client'
+import type { EspnOwnership } from './types'
 export interface ActivityAction {
   id: string
   title: string
@@ -58,6 +59,12 @@ export interface MovePlayer {
   slot?: string
   // ESPN team currently rostering the player; null for free agents.
   on_team_id?: string | null
+  // TODO(cvillarr23/fantasy-core-pipeline#486): core adds these three to move-preview.
+  /** The player's projected fantasy points for the week; absent until core serves it. */
+  projected_points?: number | null
+  /** ESPN's league-wide market signal; absent until core serves it. */
+  espn?: EspnOwnership | null
+  headshot_url?: string | null
 }
 export interface MovePreview {
   before: MovePlayer[]
