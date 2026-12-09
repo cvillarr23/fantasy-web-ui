@@ -4,7 +4,7 @@ import { queryClient } from '../../api/queryClient'
 import { useCurrentWeek } from '../../hooks/useCurrentWeek'
 import { useSelectedWeek, validWeek } from '../../hooks/useSelectedWeek'
 import {
-  DEFAULT_SORT, sortRows, topVorp, vorpSeasonQuery, vorpWeekQuery, weekRows,
+  DEFAULT_SORT, sortRows, topVorp, truncated, vorpSeasonQuery, vorpWeekQuery, weekRows,
   type VorpRow, type VorpSort,
 } from './vorpData'
 
@@ -26,7 +26,7 @@ export function useVorpBrowser(season: number) {
   const query = allWeeks ? seasonQuery : weekQuery
 
   const rows = useMemo<VorpRow[] | null>(() => {
-    if (allWeeks) return seasonQuery.data ?? null
+    if (allWeeks) return seasonQuery.data?.rows ?? null
     if (!weekQuery.data || week == null) return null
     return weekRows(weekQuery.data, week, currentWeek)
   }, [allWeeks, seasonQuery.data, weekQuery.data, week, currentWeek])
@@ -37,6 +37,9 @@ export function useVorpBrowser(season: number) {
   }, [allWeeks, sort])
   const sorted = useMemo(() => (rows ? sortRows(rows, effectiveSort) : null), [rows, effectiveSort])
   const top = useMemo(() => (rows ? topVorp(rows) : null), [rows])
+  // Weeks whose rows are cut off at the endpoint's cap, or (All weeks) left out after failing.
+  const truncatedWeeks = allWeeks ? seasonQuery.data?.truncatedWeeks ?? [] : weekQuery.data && week != null && truncated(weekQuery.data) ? [week] : []
+  const failedWeeks = allWeeks ? seasonQuery.data?.failedWeeks ?? [] : []
 
   // Every filter or sort change starts again at the first page.
   const restart = <T,>(set: (value: T) => void) => (value: T) => { set(value); setOffset(0) }
@@ -49,6 +52,8 @@ export function useVorpBrowser(season: number) {
     rows: sorted,
     pageRows: sorted?.slice(offset, offset + VORP_PAGE_SIZE) ?? null,
     top,
+    truncatedWeeks,
+    failedWeeks,
     /** First load of this selection, with nothing to show yet. */
     pending: query.isPending && (allWeeks || week != null),
     error: query.error ? String(query.error) : null,

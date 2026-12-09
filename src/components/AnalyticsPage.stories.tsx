@@ -116,6 +116,30 @@ export const SeasonTotals: Story = {
   },
 }
 
+/** Two weeks of the season fail: the totals stay, with a warning naming the weeks and a Retry. */
+export const SeasonTotalsPartialFailure: Story = {
+  // Season reads carry no sort parameter, so this fails weeks 7 and 9 for All weeks only.
+  beforeEach: () => mockFetch(routes([{ path: /^\/v1\/stats\/vorp\?season=2026&week=(7|9)&limit=/, status: 500, body: { detail: 'boom' } }])),
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('table', { name: 'VORP by player' })
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Week' }))
+    await userEvent.click(await body(canvasElement).findByRole('option', { name: 'All weeks' }))
+    await expect(await canvas.findByText(/Weeks 7 and 9 could not be loaded; totals leave them out/)).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Retry' })).toBeVisible()
+    const table = within(await canvas.findByRole('table', { name: 'VORP by player' }))
+    await expect(within(table.getAllByRole('row')[1]).getAllByRole('cell')[2]).toHaveTextContent('16')
+  },
+}
+
+/** A week that fills the endpoint's 1000-row cap is cut off, and the page says so. */
+export const RowCap: Story = {
+  beforeEach: () => mockFetch(routes([{ path: VORP, body: vorpWeekFixture(7, 1000) }])),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText(/Showing the top 1000 players by VORP/)).toBeVisible()
+    await expect(canvas.getByText('1–50 of 1000 players')).toBeVisible()
+  },
+}
+
 export const Loading: Story = {
   beforeEach: () => mockFetch(routes([{ path: VORP, delay: 'never' }, { path: RUNS, delay: 'never' }])),
   play: async ({ canvas }) => {

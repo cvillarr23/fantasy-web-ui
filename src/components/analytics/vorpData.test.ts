@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getVorpStats } from '../../api/client'
 import type { VorpStat } from '../../api/types'
-import { aggregateSeasonTotals, fetchSeasonTotals, sortRows, topVorp, weekRows, type VorpRow } from './vorpData'
+import { ROW_LIMIT, aggregateSeasonTotals, fetchSeasonTotals, sortRows, topVorp, truncated, weekList, weekRows, type VorpRow } from './vorpData'
 
 const stat = (overrides: Partial<VorpStat>): VorpStat => ({
   player_id: 'p1', name: 'Sample Player', position: 'WR', team: 'KC', season: 2026, week: 1,
@@ -39,18 +39,43 @@ describe('aggregateSeasonTotals', () => {
 })
 
 describe('fetchSeasonTotals', () => {
-  it('sums the weeks that loaded when some fail', async () => {
+  it('sums the weeks that loaded and reports the ones that failed', async () => {
     vi.mocked(getVorpStats).mockImplementation(async ({ week }) => {
-      if (week === 2) throw new Error('boom')
+      if (week === 2 || week === 9) throw new Error('boom')
       return week === 1 || week === 3 ? [stat({ week, vorp_score: 1 })] : []
     })
-    const [total] = await fetchSeasonTotals(2026, undefined)
-    expect(total).toMatchObject({ vorp: 2, weeks: 2 })
+    const totals = await fetchSeasonTotals(2026, undefined)
+    expect(totals.rows[0]).toMatchObject({ vorp: 2, weeks: 2 })
+    expect(totals.failedWeeks).toEqual([2, 9])
+    expect(totals.truncatedWeeks).toEqual([])
+  })
+
+  it('reports weeks that hit the row cap', async () => {
+    const full = Array.from({ length: ROW_LIMIT }, (_, i) => stat({ player_id: `p${i}` }))
+    vi.mocked(getVorpStats).mockImplementation(async ({ week }) => (week === 4 ? full : [stat({ week })]))
+    const totals = await fetchSeasonTotals(2026, undefined)
+    expect(totals.truncatedWeeks).toEqual([4])
+    expect(totals.failedWeeks).toEqual([])
   })
 
   it('fails when every week fails', async () => {
     vi.mocked(getVorpStats).mockRejectedValue(new Error('core down'))
     await expect(fetchSeasonTotals(2026, 'RB')).rejects.toThrow('core down')
+  })
+})
+
+describe('truncated', () => {
+  it('is true only for a response of the full row cap', () => {
+    expect(truncated(Array.from({ length: ROW_LIMIT }, () => stat({})))).toBe(true)
+    expect(truncated(Array.from({ length: ROW_LIMIT - 1 }, () => stat({})))).toBe(false)
+  })
+})
+
+describe('weekList', () => {
+  it('names one, two or more weeks', () => {
+    expect(weekList([7])).toBe('Week 7')
+    expect(weekList([7, 9])).toBe('Weeks 7 and 9')
+    expect(weekList([3, 7, 9])).toBe('Weeks 3, 7 and 9')
   })
 })
 

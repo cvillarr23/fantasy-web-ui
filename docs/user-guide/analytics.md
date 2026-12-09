@@ -18,6 +18,7 @@ The header summarizes the page: how many players are valued for the selection, t
 - **Week** follows the league's current week unless the URL sets `?week=`. **All weeks** adds up each player's weekly VORP into **Season VORP**, and **Weeks** counts the weeks with a score.
 - Click a column header (Projected, Actual or VORP; Weeks or Season VORP for All weeks) to sort by it, highest first. Click it again for lowest first. Unknown values always sort last. On a phone, the cards have a **Sort** control instead.
 - The list shows 50 players at a time, with Previous and Next.
+- If some weeks fail to load for All weeks, a warning names them and the totals leave them out until **Retry** succeeds. A week that returns the endpoint's limit of 1000 players is cut off at the lowest VORP, and the page says so.
 - A dash means unknown, never zero: **Actual** for a week that hasn't been played, **Projected** with no projection, and **Team** when core has no NFL team for the player.
 - The **?** buttons next to Projected, Actual and VORP explain each value and link to the [glossary](./glossary.md).
 

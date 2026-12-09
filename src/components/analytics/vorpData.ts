@@ -4,8 +4,12 @@ import type { VorpStat } from '../../api/types'
 
 export const MAX_WEEK = 18
 // One week's player pool fits under the endpoint's 1000-row cap, so a week is read once and
-// sorted and paged in the browser.
-const ROW_LIMIT = 1000
+// sorted and paged in the browser. A response of exactly this many rows was cut off, so the
+// page says so: core sorted by VORP before cutting, and the lowest-VORP players are missing.
+export const ROW_LIMIT = 1000
+
+/** Whether a week's response hit the row cap and is missing players. */
+export const truncated = (rows: VorpStat[]) => rows.length >= ROW_LIMIT
 
 /** One row of the VORP browser: a player's week, or his season total in All weeks. */
 export interface VorpRow {
@@ -52,20 +56,44 @@ export function vorpSeasonQuery(season: number, position: string | undefined) {
   })
 }
 
+export interface SeasonTotals {
+  rows: VorpRow[]
+  /** Weeks that failed to load; the totals leave them out. */
+  failedWeeks: number[]
+  /** Weeks that hit the row cap; the totals miss their lowest-VORP players. */
+  truncatedWeeks: number[]
+}
+
 // A season's player pool across every week exceeds the row cap, so each week is read on its
 // own and summed here. allSettled (not all/catch-per-request) so one bad week doesn't erase the
-// rest, but a total outage still surfaces as an error.
-export async function fetchSeasonTotals(season: number, position: string | undefined): Promise<VorpRow[]> {
+// rest, but the failed weeks are reported so a short total never passes for a complete one. A
+// total outage still surfaces as an error.
+export async function fetchSeasonTotals(season: number, position: string | undefined): Promise<SeasonTotals> {
   const weekNumbers = Array.from({ length: MAX_WEEK }, (_, i) => i + 1)
   const results = await Promise.allSettled(
     weekNumbers.map((w) => getVorpStats({ season, week: w, position, limit: ROW_LIMIT })),
   )
-  const fulfilled = results.filter((r): r is PromiseFulfilledResult<VorpStat[]> => r.status === 'fulfilled')
-  if (fulfilled.length === 0) {
+  const loaded: VorpStat[][] = []
+  const failedWeeks: number[] = []
+  const truncatedWeeks: number[] = []
+  results.forEach((result, i) => {
+    if (result.status === 'rejected') failedWeeks.push(weekNumbers[i])
+    else {
+      loaded.push(result.value)
+      if (truncated(result.value)) truncatedWeeks.push(weekNumbers[i])
+    }
+  })
+  if (loaded.length === 0) {
     const firstFailure = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
     throw firstFailure?.reason
   }
-  return aggregateSeasonTotals(fulfilled.map((r) => r.value))
+  return { rows: aggregateSeasonTotals(loaded), failedWeeks, truncatedWeeks }
+}
+
+/** "Week 7", "Weeks 7 and 9", "Weeks 3, 7 and 9". */
+export function weekList(weeks: number[]): string {
+  if (weeks.length === 1) return `Week ${weeks[0]}`
+  return `Weeks ${weeks.slice(0, -1).join(', ')} and ${weeks[weeks.length - 1]}`
 }
 
 /** Sums each player's weekly VORP. A week without a VORP score adds nothing and isn't counted,

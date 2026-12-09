@@ -1,10 +1,10 @@
-import { Group, Select, Skeleton, Stack } from '@mantine/core'
+import { Alert, Button, Group, Select, Skeleton, Stack, Text } from '@mantine/core'
 import { SkeletonRegion, TableSkeleton } from '../skeletons'
 import { EmptyState } from '../ui/EmptyState'
 import { ErrorAlert } from '../ui/ErrorAlert'
 import { Pager } from '../ui/Pager'
 import { VorpTable } from './VorpTable'
-import { MAX_WEEK, POSITIONS } from './vorpData'
+import { MAX_WEEK, POSITIONS, ROW_LIMIT, weekList } from './vorpData'
 import { VORP_PAGE_SIZE, type VorpBrowser } from './useVorpBrowser'
 
 const ALL = 'all'
@@ -38,7 +38,7 @@ interface Props {
 }
 
 export function VorpBrowserPanel({ browser, cards }: Props) {
-  const { week, allWeeks, position, rows, pageRows, offset, error, pending, updating } = browser
+  const { week, allWeeks, position, rows, pageRows, offset, error, pending, updating, failedWeeks, truncatedWeeks } = browser
   const selection = allWeeks ? 'this season' : `week ${week}`
   const scope = position ? `${position} players` : 'players'
   const stale = Boolean(error && rows)
@@ -57,6 +57,19 @@ export function VorpBrowserPanel({ browser, cards }: Props) {
           <ErrorAlert onRetry={browser.refetch}>
             {stale ? `Could not refresh VORP. Showing the last data loaded. ${error}` : `Couldn't load VORP for ${selection}. ${error}`}
           </ErrorAlert>
+        )}
+        {rows && failedWeeks.length > 0 && (
+          <Alert color="yellow">
+            {weekList(failedWeeks)} could not be loaded; totals leave {failedWeeks.length === 1 ? 'it' : 'them'} out.
+            <Button variant="subtle" onClick={browser.refetch}>Retry</Button>
+          </Alert>
+        )}
+        {rows && rows.length > 0 && truncatedWeeks.length > 0 && (
+          <Text size="sm" c="dimmed">
+            {allWeeks
+              ? `${weekList(truncatedWeeks)} hit the ${ROW_LIMIT}-player limit, so the totals leave out their lowest-VORP players.`
+              : `Showing the top ${ROW_LIMIT} players by VORP; the rest are left out, so sorting by Projected or Actual covers only these.`}
+          </Text>
         )}
         {pending && !error && <VorpSkeleton cards={cards} headers={allWeeks ? SEASON_HEADERS : WEEK_HEADERS} />}
         {rows && rows.length === 0 && !error && (
