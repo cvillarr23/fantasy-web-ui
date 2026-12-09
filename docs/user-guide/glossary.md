@@ -37,6 +37,14 @@ A week where NFL byes leave you **unable to fill a starting slot**, or force a r
 
 The consensus projection (ESPN and Sleeper combined) for the week you are viewing. These are fantasy points, unlike VORP. A dash means no projection is available yet.
 
+## Lineup impact
+
+On Move review, how many **projected fantasy points** your best starting lineup gains or loses with the move, summed over the weeks shown. Each week compares the best eligible lineup from your roster before the move with the best one after it. A week with incomplete data shows a dash and is left out of the total, so missing data never counts as zero.
+
+## Margin vs opponent
+
+On Move review, your lineup's projected total **minus your opponent's** for that week, before and after the move. A positive margin is a projected win. The chart in each row puts both on one scale with a bold line at zero, so a move that turns a projected loss into a win crosses the line. It needs your opponent's projection from the scoreboard; a week without one shows **No data yet**.
+
 ## ESPN rank and consensus rank
 
 **ESPN rank** (for example `RB24` in the ESPN market line) is the player's rank at his position across all ESPN leagues. **Consensus rank** ranks him by the consensus projection at his position for the viewed week; a Waivers card shows it as the player's position label (for example `WR12`), or the bare position when core has no rank for him.

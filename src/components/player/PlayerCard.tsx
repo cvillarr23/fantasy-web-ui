@@ -39,6 +39,9 @@ interface Props {
   dragHandleProps?: Record<string, unknown>
   style?: CSSProperties
   className?: string
+  /** card only: false drops the card's own button role and tab stop, for a card inside another
+   * control such as a radio option. */
+  interactive?: boolean
 }
 
 function defaultMeta(player: PlayerCardData): ReactNode {
@@ -82,6 +85,7 @@ export function PlayerCard({
   dragHandleProps,
   style,
   className,
+  interactive = true,
 }: Props) {
   const metaContent = meta ?? defaultMeta(player)
   const espnLine = <EspnMarketLine position={player.position} espn={player.espn} />
@@ -138,8 +142,8 @@ export function PlayerCard({
         style={style}
         {...dragHandleProps}
         className={`player-card ${isLive ? 'is-live' : ''} ${className ?? ''}`}
-        role="button"
-        tabIndex={0}
+        role={interactive ? 'button' : undefined}
+        tabIndex={interactive ? 0 : undefined}
       >
         {avatar}
         <div className="player-card-info">

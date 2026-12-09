@@ -5,10 +5,15 @@ import { Link, MemoryRouter } from 'react-router-dom'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '../api/queryClient'
 import { getAction, previewMove } from '../api/dashboard'
-import { triggerWaiverClaim } from '../api/client'
+import { getLineupRoster, getScoreboard, triggerWaiverClaim } from '../api/client'
 import { MoveOverviewPage } from './MoveOverviewPage'
 vi.mock('../api/dashboard', () => ({ previewMove: vi.fn(), getAction: vi.fn() }))
-vi.mock('../api/client', () => ({ triggerWaiverClaim: vi.fn() }))
+vi.mock('../api/client', () => ({
+  triggerWaiverClaim: vi.fn(),
+  getLineupRoster: vi.fn(),
+  getScoreboard: vi.fn(),
+  ApiError: class ApiError extends Error {},
+}))
 vi.mock('../hooks/useDraftConfig', () => ({
   useDraftConfig: () => ({ config: { league_id: '123', team_id: '8', season: 2026 } }),
 }))
@@ -33,6 +38,8 @@ const snapshot = {
 beforeEach(() => {
   queryClient.clear()
   vi.mocked(getAction).mockReset()
+  vi.mocked(getLineupRoster).mockReset().mockResolvedValue({ starters: [], bench: [] })
+  vi.mocked(getScoreboard).mockReset().mockResolvedValue({ season: 2026, week: 5, matchups: [] })
   vi.mocked(previewMove).mockReset().mockResolvedValue(snapshot)
   vi.mocked(triggerWaiverClaim)
     .mockReset()
@@ -212,4 +219,36 @@ it('discards a review completed after the selected players change', async () => 
   })
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(triggerWaiverClaim).not.toHaveBeenCalled()
+})
+
+it('shows only the empty state when no move is selected', async () => {
+  start('/moves/review?week=5')
+  expect(await screen.findByText('Choose a move from Waivers or the trade builder first.')).toBeTruthy()
+  expect(screen.queryByText(/Waivers support one addition/)).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Review and submit ESPN claim' })).toBeNull()
+  expect(previewMove).not.toHaveBeenCalled()
+})
+
+it('picks the drop from the roster cards and re-runs the comparison with it', async () => {
+  const benched = { ...incoming, espn_id: '7', name: 'Bench player', slot: 'BE' }
+  vi.mocked(previewMove).mockResolvedValue({ ...snapshot, before: [benched] })
+  start()
+  fireEvent.click(await screen.findByRole('radio', { name: 'Drop Bench player' }))
+  await waitFor(() =>
+    expect(previewMove).toHaveBeenLastCalledWith(expect.objectContaining({ incoming_espn_ids: ['1'], outgoing_espn_ids: ['7'] })),
+  )
+})
+
+it('leaves an incomplete week out of the projected change and shows a dash for it', async () => {
+  vi.mocked(previewMove).mockResolvedValue({
+    ...snapshot,
+    weeks: [
+      { week: 5, before: 100, after: 104.5, delta: 4.5, source: 'projection', before_lineup: [], after_lineup: [] },
+      { week: 6, before: 98, after: null, delta: null, source: 'incomplete', before_lineup: [], after_lineup: [] },
+    ],
+  })
+  start()
+  expect(await screen.findByText('Projected change +4.5 pts')).toBeTruthy()
+  expect(screen.getByText(/Week 6 incomplete, not counted/)).toBeTruthy()
+  expect(screen.getByRole('img', { name: 'Week 6: no margin available' })).toBeTruthy()
 })

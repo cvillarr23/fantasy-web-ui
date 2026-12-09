@@ -8,16 +8,22 @@ Route: `/moves/review`. Reached from **Review move** on Waivers or from the trad
 
 ## What does it show?
 
-- Who joins and leaves the roster.
-- Projected lineup points per week, before and after, in a chart.
-- Warnings, such as a missing drop or a thin position.
-- A **Show rest of season** toggle.
+- **Summary pills**: the move (Add and Drop, or Receive and Send), the weeks compared, the projected change in points, any week the move flips to a projected win, and when the comparison was last checked.
+- **Your move**: the player you add, and your roster as a lineup to **pick the drop from** (or **Nobody** to use an open spot). The player the new one replaces is marked, with a note of the slot the new player starts in. Cards show status badges, VORP, the ESPN market line and projected points; a dash means no projection yet.
+- **Projected change** with the **Review and submit ESPN claim** button beside it.
+- **Projected lineup impact**: per week, your opponent, both lineups' projected totals, the change, and the [margin vs your opponent](glossary.md#margin-vs-opponent) before and after. Open a week to see which starters change.
+- **Warnings and assumptions**, such as a questionable player or a week with no projections yet.
+- A **Show rest of season** switch extends the comparison to week 18.
+
+With no move selected, the page asks you to choose one from Waivers or the trade builder.
 
 ## Which endpoints does it call?
 
 | Endpoint | Purpose |
 |---|---|
 | `POST /v1/roster/move-preview` | Compare eligible lineups before and after (up to 90 s) |
+| `GET /v1/matchup/roster` | Your players' projections and ESPN market lines for the cards |
+| `GET /v1/matchup/scoreboard` | Each week's opponent and projected total |
 | `POST /v1/trigger/waiver` | Queue the claim (waiver moves only) |
 
 ## What actions can it take?
