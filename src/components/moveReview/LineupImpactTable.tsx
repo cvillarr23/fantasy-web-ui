@@ -7,12 +7,13 @@ import { ScoreValue } from '../ui/ScoreValue'
 import { MarginDumbbell } from './MarginDumbbell'
 import { MovePlayerCard } from './MovePlayerCard'
 import { moveGlossary } from './moveGlossary'
-import { flipsToWin, marginExtent, marginVs, starterDiff, weekChange, type MoveWeek, type Opponent } from './moveReviewModel'
+import { flipsToWin, knownOpponent, marginExtent, marginVs, starterDiff, weekChange, type MoveWeek, type OpponentState } from './moveReviewModel'
 
 interface Props {
   weeks: MoveWeek[]
-  /** Each week's opponent; undefined while the scoreboard loads, null on a bye or when unknown. */
-  opponents: Record<number, Opponent | null | undefined>
+  /** Each week's opponent; undefined while the scoreboard loads, null on a bye, 'unavailable'
+   * when the scoreboard failed. */
+  opponents: Record<number, OpponentState>
   expanded: number[]
   onToggle: (week: number) => void
   /** Our players' Lineup page lines for an expanded week, for their projections that week. */
@@ -28,7 +29,7 @@ export function SignedChange({ value }: { value: number | null }) {
 /** Week by week: both lineups' projected totals, the change, and the margin against that week's
  * opponent. Opening a week lists the starting slots that change. */
 export function LineupImpactTable({ weeks, opponents, expanded, onToggle, weekLines }: Props) {
-  const margins = weeks.map((w) => marginVs(w, opponents[w.week]))
+  const margins = weeks.map((w) => marginVs(w, knownOpponent(opponents[w.week])))
   const extent = marginExtent(margins)
   return (
     <Table.ScrollContainer minWidth={760}>
@@ -68,6 +69,8 @@ export function LineupImpactTable({ weeks, opponents, expanded, onToggle, weekLi
                   <Table.Td>
                     {opponent === undefined ? (
                       <Text size="sm" c="dimmed">…</Text>
+                    ) : opponent === 'unavailable' ? (
+                      <Text size="sm" c="dimmed">Opponent unavailable</Text>
                     ) : opponent ? (
                       <div className="move-opponent">
                         <span>{opponent.name}</span>

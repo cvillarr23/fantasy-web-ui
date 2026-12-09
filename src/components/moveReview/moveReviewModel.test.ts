@@ -20,6 +20,12 @@ describe('opponentFrom', () => {
     const board = { season: 2026, week: 1, matchups: [{ home: team('3', 90), away: team('7', 100) }] }
     expect(opponentFrom(board, 7)).toEqual({ name: 'Team 3', projected: 90 })
   })
+  it("treats ESPN's 0 for an unprojected week as unknown, so no margin is drawn", () => {
+    const board = { season: 2026, week: 18, matchups: [{ home: team('7', 0), away: team('3', 0) }] }
+    const opponent = opponentFrom(board, '7')
+    expect(opponent).toEqual({ name: 'Team 3', projected: null })
+    expect(marginVs(week(18, 110, 116), opponent)).toBeNull()
+  })
   it('is null on a bye', () => {
     expect(opponentFrom({ season: 2026, week: 1, matchups: [{ home: team('7', 100), away: null }] }, '7')).toBeNull()
   })

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type KeyboardEvent } from 'react'
 import type { MovePlayer } from '../../api/dashboard'
 import type { LineupPlayerLine } from '../../api/types'
 import { MovePlayerCard } from './MovePlayerCard'
@@ -18,9 +18,22 @@ interface Props {
 }
 
 /** The roster as a lineup the user picks the drop from: starters, bench and IR, plus "Nobody"
- * for a claim that fills an open spot. Each option is a native radio, so arrow keys move it. */
+ * for a claim that fills an open spot. Each option is a native radio. */
 export function DropPicker({ roster, value, onChange, incoming, lines, week, disabled }: Props) {
   const name = useId()
+  // Each pick re-runs the comparison, so arrow keys only move focus; Space or Enter picks.
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>, espnId: string | null) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key]
+    if (step) {
+      event.preventDefault()
+      const inputs = [...(event.currentTarget.closest('[role="radiogroup"]')?.querySelectorAll<HTMLInputElement>('input[type="radio"]:not(:disabled)') ?? [])]
+      const next = inputs[(inputs.indexOf(event.currentTarget) + step + inputs.length) % inputs.length]
+      next?.focus()
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      onChange(espnId)
+    }
+  }
   const { starters, bench, ir } = rosterGroups(roster)
   const option = (player: MovePlayer) => {
     const chosen = value === player.espn_id
@@ -36,6 +49,7 @@ export function DropPicker({ roster, value, onChange, incoming, lines, week, dis
             disabled={disabled}
             aria-label={`Drop ${player.name}`}
             onChange={() => onChange(player.espn_id)}
+            onKeyDown={(event) => onKeyDown(event, player.espn_id)}
           />
           <span className="lineup-slot-label">{player.slot}</span>
           <MovePlayerCard
@@ -61,6 +75,7 @@ export function DropPicker({ roster, value, onChange, incoming, lines, week, dis
           checked={value == null}
           disabled={disabled}
           onChange={() => onChange(null)}
+          onKeyDown={(event) => onKeyDown(event, null)}
         />
         <span className="lineup-slot-label">—</span>
         <span>Nobody. Use an open roster spot.</span>

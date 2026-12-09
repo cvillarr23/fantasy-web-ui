@@ -38,12 +38,24 @@ export interface Opponent {
   projected: number | null
 }
 
-/** Our opponent in a week's scoreboard; null on a bye or when we are not in it. */
+/** An opponent, null on a bye, undefined while loading, or 'unavailable' when the scoreboard
+ * failed to load. */
+export type OpponentState = Opponent | null | undefined | 'unavailable'
+
+export function knownOpponent(state: OpponentState): Opponent | null {
+  return state && state !== 'unavailable' ? state : null
+}
+
+/** Our opponent in a week's scoreboard; null on a bye or when we are not in it. ESPN reports 0
+ * for a week it has not projected yet, so a projection of 0 or less counts as unknown. */
 export function opponentFrom(scoreboard: ScoreboardResponse | undefined, teamId: string | number): Opponent | null {
   const ours = String(teamId)
   for (const matchup of scoreboard?.matchups ?? []) {
     const other = matchup.home?.team_id === ours ? matchup.away : matchup.away?.team_id === ours ? matchup.home : undefined
-    if (other !== undefined) return other ? { name: other.name, projected: other.projected } : null
+    if (other !== undefined) {
+      if (!other) return null
+      return { name: other.name, projected: other.projected != null && other.projected > 0 ? other.projected : null }
+    }
   }
   return null
 }

@@ -22,7 +22,7 @@ import { DropPicker } from './moveReview/DropPicker'
 import { LineupImpactTable } from './moveReview/LineupImpactTable'
 import { MovePlayerCard } from './moveReview/MovePlayerCard'
 import { moveGlossary } from './moveReview/moveGlossary'
-import { flipsToWin, marginVs, opponentFrom, starterDiff, totalChange } from './moveReview/moveReviewModel'
+import { flipsToWin, knownOpponent, marginVs, opponentFrom, starterDiff, totalChange, type OpponentState } from './moveReview/moveReviewModel'
 
 /** Our players' Lineup page lines by ESPN id. */
 function linesById(roster: LineupRosterResponse | undefined): Map<string, LineupPlayerLine> | undefined {
@@ -115,19 +115,24 @@ export function MoveOverviewPage() {
   const weekNumber = Number(week)
   // The Lineup page's lines for our players, which carry the headshot, projection and ESPN
   // market line that move-preview leaves out.
-  const rosterQuery = useQuery({ ...lineupRosterQuery(config, weekNumber), enabled: Boolean(config.league_id && config.team_id && weekNumber && incoming.length) })
+  // No placeholder: another week's points must never show on this week's cards.
+  const rosterQuery = useQuery({ ...lineupRosterQuery(config, weekNumber), placeholderData: undefined, enabled: Boolean(config.league_id && config.team_id && weekNumber && incoming.length) })
   const rosterLines = linesById(rosterQuery.data)
   const shownWeeks = data?.weeks ?? []
   const opponentQueries = useQueries({
     queries: shownWeeks.map((w) => scoreboardQuery(config, w.week)),
   })
-  const opponents = Object.fromEntries(shownWeeks.map((w, i) => {
+  const opponents: Record<number, OpponentState> = Object.fromEntries(shownWeeks.map((w, i) => {
     const q = opponentQueries[i]
-    return [w.week, q.data ? opponentFrom(q.data, config.team_id) : q.isPending && q.fetchStatus !== 'idle' ? undefined : null]
+    const state: OpponentState = q.data
+      ? opponentFrom(q.data, config.team_id)
+      : q.error ? 'unavailable' : q.isPending && q.fetchStatus !== 'idle' ? undefined : null
+    return [w.week, state]
   }))
-  const [expanded, setExpanded] = useState<number[] | null>(null)
-  // The first week opens by default, so the swap behind the headline number is visible.
-  const openWeeks = expanded ?? (shownWeeks[0] ? [shownWeeks[0].week] : [])
+  const [expanded, setExpanded] = useState<{ scope: string; weeks: number[] } | null>(null)
+  // The first week opens by default, so the swap behind the headline number is visible. A
+  // different move or week window starts over from that default.
+  const openWeeks = expanded?.scope === scope ? expanded.weeks : shownWeeks[0] ? [shownWeeks[0].week] : []
   const expandedQueries = useQueries({
     queries: openWeeks.map((w) => ({ ...lineupRosterQuery(config, w), placeholderData: undefined })),
   })
@@ -202,10 +207,10 @@ export function MoveOverviewPage() {
     })
   }
   const toggleWeek = (w: number) =>
-    setExpanded(openWeeks.includes(w) ? openWeeks.filter((x) => x !== w) : [...openWeeks, w])
+    setExpanded({ scope, weeks: openWeeks.includes(w) ? openWeeks.filter((x) => x !== w) : [...openWeeks, w] })
   const stale = Boolean(query.error && data)
   const change = data ? totalChange(data.weeks) : null
-  const flips = data ? data.weeks.filter((w) => flipsToWin(marginVs(w, opponents[w.week]))).map((w) => w.week) : []
+  const flips = data ? data.weeks.filter((w) => flipsToWin(marginVs(w, knownOpponent(opponents[w.week])))).map((w) => w.week) : []
   // The roster slot the added player takes in the first week, under the player he replaces.
   const firstWeek = data?.weeks[0]
   const addSwap = firstWeek && incoming.length === 1
@@ -287,6 +292,20 @@ export function MoveOverviewPage() {
             onChange={(e) => setRest(e.currentTarget.checked)}
           />
         </Group>
+        {/* Problems with the move itself show whether or not the comparison loaded. */}
+        {invalidWaiver && (
+          <Alert color="red">
+            {afterIrMove
+              ? 'A claim that waits for an IR move adds one player and drops nobody.'
+              : 'Waivers support one addition and at most one drop per claim.'}
+          </Alert>
+        )}
+        {afterIrMove && (
+          <Alert color="blue" title="Held for your IR move">
+            Chained to IR move {afterIrMove}: the claim is held until ESPN confirms it.
+          </Alert>
+        )}
+        {chainProblem && <Alert color="red">{chainProblem}</Alert>}
         {query.isPending && Boolean(week) && (
           <SkeletonRegion label="Comparing eligible lineups">
             <Stack>
@@ -306,19 +325,6 @@ export function MoveOverviewPage() {
           <Stack aria-busy={query.isPlaceholderData || undefined} className={stale ? 'matchup-stale' : undefined}>
             <section className="move-review-section" id="move-review-move" aria-labelledby="move-review-move-title">
               <h2 className="move-review-heading" id="move-review-move-title">Your move</h2>
-              {invalidWaiver && (
-                <Alert color="red">
-                  {afterIrMove
-                    ? 'A claim that waits for an IR move adds one player and drops nobody.'
-                    : 'Waivers support one addition and at most one drop per claim.'}
-                </Alert>
-              )}
-              {afterIrMove && (
-                <Alert color="blue" title="Held for your IR move">
-                  Chained to IR move {afterIrMove}: the claim is held until ESPN confirms it.
-                </Alert>
-              )}
-              {chainProblem && <Alert color="red">{chainProblem}</Alert>}
               {blocked.length > 0 && (
                 <Alert color="orange" title="Not available on waivers">
                   <Stack gap="xs">
@@ -380,6 +386,7 @@ export function MoveOverviewPage() {
                   <StatTile
                     label="Projected change"
                     value={change?.total}
+                    unknownText="—"
                     info={moveGlossary.lineupImpact.text}
                     infoHref={moveGlossary.lineupImpact.href}
                     caption={change && change.counted.length > 0

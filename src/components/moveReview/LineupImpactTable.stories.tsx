@@ -47,3 +47,12 @@ export const Bye: Story = {
     await expect(canvas.getByText('No opponent')).toBeVisible()
   },
 }
+
+/** The scoreboard failed to load: say so instead of reading it as a bye. */
+export const OpponentUnavailable: Story = {
+  args: { opponents: { ...opponents, 15: 'unavailable' }, expanded: [] },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Opponent unavailable')).toBeVisible()
+    await expect(canvas.getByRole('img', { name: 'Week 15: no margin available' })).toBeVisible()
+  },
+}

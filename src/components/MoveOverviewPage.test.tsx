@@ -17,7 +17,8 @@ vi.mock('../api/client', () => ({
 vi.mock('../hooks/useDraftConfig', () => ({
   useDraftConfig: () => ({ config: { league_id: '123', team_id: '8', season: 2026 } }),
 }))
-vi.mock('../hooks/useSelectedWeek', () => ({ useSelectedWeek: () => [5, vi.fn()] }))
+const selectedWeek = vi.hoisted(() => ({ value: 5 }))
+vi.mock('../hooks/useSelectedWeek', () => ({ useSelectedWeek: () => [selectedWeek.value, vi.fn()] }))
 vi.mock('@mantine/charts', () => ({ LineChart: () => null }))
 const incoming = {
   espn_id: '1',
@@ -36,6 +37,7 @@ const snapshot = {
   updated_at: '2026-10-05T12:00:00Z',
 }
 beforeEach(() => {
+  selectedWeek.value = 5
   queryClient.clear()
   vi.mocked(getAction).mockReset()
   vi.mocked(getLineupRoster).mockReset().mockResolvedValue({ starters: [], bench: [] })
@@ -53,8 +55,8 @@ beforeEach(() => {
     .fn()
     .mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })
 })
-function start(url = '/moves/review?add=1') {
-  render(
+function page(url: string) {
+  return (
     <QueryClientProvider client={queryClient}>
       <MantineProvider>
         <MemoryRouter initialEntries={[url]}>
@@ -62,8 +64,11 @@ function start(url = '/moves/review?add=1') {
           <Link to="/moves/review?add=2">Change selection</Link>
         </MemoryRouter>
       </MantineProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+}
+function start(url = '/moves/review?add=1') {
+  return render(page(url))
 }
 it('refreshes before confirmation and submits an add-only claim with the displayed player', async () => {
   start()
@@ -251,4 +256,81 @@ it('leaves an incomplete week out of the projected change and shows a dash for i
   expect(await screen.findByText('Projected change +4.5 pts')).toBeTruthy()
   expect(screen.getByText(/Week 6 incomplete, not counted/)).toBeTruthy()
   expect(screen.getByRole('img', { name: 'Week 6: no margin available' })).toBeTruthy()
+})
+
+it('submits the drop picked from the roster cards after confirmation', async () => {
+  const benched = { ...incoming, espn_id: '7', name: 'Bench player', slot: 'BE' }
+  vi.mocked(previewMove).mockImplementation(async (payload) => ({
+    ...snapshot,
+    before: [benched],
+    outgoing: payload.outgoing_espn_ids.includes('7') ? [benched] : [],
+  }))
+  start()
+  fireEvent.click(await screen.findByRole('radio', { name: 'Drop Bench player' }))
+  await waitFor(() => expect((screen.getByRole('radio', { name: 'Drop Bench player' }) as HTMLInputElement).checked).toBe(true))
+  const review = screen.getByRole('button', { name: 'Review and submit ESPN claim' })
+  await waitFor(() => expect((review as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(review)
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText('Bench player')).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm claim' }))
+  await waitFor(() =>
+    expect(triggerWaiverClaim).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ espn_id: '1' }),
+      expect.objectContaining({ espn_id: '7' }),
+      expect.any(String),
+      false,
+      undefined,
+    ),
+  )
+})
+
+it('moves focus with arrow keys without picking a drop', async () => {
+  const benched = { ...incoming, espn_id: '7', name: 'Bench player', slot: 'BE' }
+  vi.mocked(previewMove).mockResolvedValue({ ...snapshot, before: [benched] })
+  start()
+  const nobody = await screen.findByRole('radio', { name: /Nobody/ })
+  nobody.focus()
+  fireEvent.keyDown(nobody, { key: 'ArrowDown' })
+  const bench = screen.getByRole('radio', { name: 'Drop Bench player' })
+  expect(document.activeElement).toBe(bench)
+  expect((bench as HTMLInputElement).checked).toBe(false)
+  const calls = vi.mocked(previewMove).mock.calls.length
+  fireEvent.keyDown(bench, { key: 'Enter' })
+  await waitFor(() => expect(previewMove).toHaveBeenCalledTimes(calls + 1))
+  expect(vi.mocked(previewMove).mock.lastCall?.[0].outgoing_espn_ids).toEqual(['7'])
+})
+
+it('keeps the validation message when the comparison fails', async () => {
+  vi.mocked(previewMove).mockRejectedValue(new Error('Move preview timed out'))
+  start('/moves/review?add=1&add=2')
+  expect(await screen.findByText(/Move preview timed out/)).toBeTruthy()
+  expect(screen.getByText('Waivers support one addition and at most one drop per claim.')).toBeTruthy()
+})
+
+it("never shows another week's points on the cards after the week changes", async () => {
+  const benched = { ...incoming, espn_id: '7', name: 'Bench player', slot: 'BE' }
+  vi.mocked(previewMove).mockResolvedValue({ ...snapshot, before: [benched] })
+  const line = { espn_id: '7', player_id: '7', name: 'Bench player', slot: 'BE', projected_points: 12.3 }
+  vi.mocked(getLineupRoster).mockImplementation((_season, week) =>
+    week === 5
+      ? Promise.resolve({ starters: [], bench: [line] } as never)
+      : new Promise(() => {}),
+  )
+  const view = start()
+  expect(await screen.findByText('12.3')).toBeTruthy()
+  selectedWeek.value = 6
+  view.rerender(page('/moves/review?add=1'))
+  await waitFor(() => expect(screen.queryByText('12.3')).toBeNull())
+})
+
+it('shows a dash for the projected change when no week is complete', async () => {
+  vi.mocked(previewMove).mockResolvedValue({
+    ...snapshot,
+    weeks: [{ week: 5, before: 100, after: null, delta: null, source: 'incomplete', before_lineup: [], after_lineup: [] }],
+  })
+  start()
+  expect(await screen.findByText('Projected change unavailable')).toBeTruthy()
+  expect(screen.queryByText('Not available')).toBeNull()
 })

@@ -99,7 +99,7 @@ export const ChainedToIrMove: Story = {
   ])),
   play: async ({ canvas }) => {
     await expect(await canvas.findByText(/Chained to IR move ir-track/)).toBeVisible()
-    await expect(canvas.getByText('Nobody. The IR move frees the spot.')).toBeVisible()
+    await expect(await canvas.findByText('Nobody. The IR move frees the spot.')).toBeVisible()
     await expect(canvas.queryByRole('radiogroup', { name: 'Player to drop' })).toBeNull()
     await waitFor(() => expect(canvas.getByRole('button', { name: 'Review and submit ESPN claim' })).toBeEnabled())
   },
@@ -131,7 +131,7 @@ export const InvalidWaiver: Story = {
   parameters: { route: '/moves/review?kind=waiver&week=14&add=901&add=902' },
   play: async ({ canvas }) => {
     await expect(await canvas.findByText('Waivers support one addition and at most one drop per claim.')).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Review and submit ESPN claim' })).toBeDisabled()
+    await expect(await canvas.findByRole('button', { name: 'Review and submit ESPN claim' })).toBeDisabled()
   },
 }
 
