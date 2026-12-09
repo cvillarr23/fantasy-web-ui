@@ -2734,3 +2734,159 @@ a.game-tile-link:hover { border-color: var(--accent); }
 }
 .move-review-act .mantine-Button-root { height: auto; min-height: 36px; padding-block: 6px; }
 .move-review-act .mantine-Button-label { white-space: normal; text-align: center; }
+
+/* Analytics: VORP browser and backtest results. */
+.vorp-table th,
+.vorp-table td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vorp-table th.vorp-num,
+.vorp-num {
+  text-align: right;
+}
+.vorp-table tr[id],
+.vorp-card {
+  scroll-margin-top: 80px;
+}
+.vorp-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.vorp-player-name {
+  color: var(--text-h);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vorp-pos {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+}
+.dashboard .vorp-projected {
+  color: var(--projected);
+}
+.dashboard .vorp-good {
+  color: var(--incoming);
+  font-weight: 600;
+}
+.dashboard .vorp-bad {
+  color: var(--error);
+  font-weight: 600;
+}
+.vorp-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 4px;
+}
+.vorp-sort:hover {
+  color: var(--accent);
+}
+.vorp-sort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.vorp-sort-arrow {
+  display: inline-block;
+  width: 10px;
+}
+.vorp-card-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-h);
+}
+.vorp-cards {
+  display: grid;
+  gap: 8px;
+}
+.vorp-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.vorp-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.vorp-rank,
+.vorp-card-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.vorp-card-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.vorp-card-values .score-value {
+  text-align: left;
+}
+.vorp-value {
+  color: var(--text-h);
+}
+.backtest-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.backtest-tile {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.backtest-tile-label,
+.backtest-tile-detail {
+  font-size: 12px;
+  color: var(--muted);
+}
+.backtest-tile strong {
+  font-size: 20px;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+.backtest-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 16px;
+}
+.backtest-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.backtest-chart h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-h);
+}
+.backtest-chart .mantine-SegmentedControl-root {
+  align-self: flex-start;
+}
