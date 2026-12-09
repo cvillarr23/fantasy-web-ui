@@ -14,6 +14,7 @@ Value over replacement player. It compares a player with a **replacement-level**
 - On Waivers it is a **per-week average** over the valued weeks (usually this week and the next three).
 - A **bye week counts as replacement level**, so a player on bye is never sunk by it, and a bye alone never makes him the recommended drop.
 - On a waiver card, the **Value over replacement** tile is the difference between the player you add and the player you drop.
+- On Analytics, a week's VORP covers that week alone. **Season VORP** (All weeks) adds up a player's weekly VORP over the weeks he was valued, and **Weeks** counts those weeks.
 
 ## Starting lineup gain
 
@@ -108,3 +109,12 @@ Where something a bot sent to ESPN stands, on **Submissions & sessions** and the
 ## Verification evidence
 
 What the app saw on your ESPN roster the last time it checked a submission, such as whether the added player is on your roster and the dropped player is gone. **Check status** runs that check again right away.
+
+## Backtest results
+
+A backtest replays a past season week by week with the information the app would have had at the time, then compares our choices with simple baselines. Analytics shows one run per season.
+
+- **Lineup vs hindsight optimal**: our weekly starting lineup's points as a percentage of the best lineup we could have set from the same roster, knowing the scores afterwards. 100% would mean a perfect lineup every week. The **naive baseline** sets one lineup from the drafted roster's preseason projections and starts it every week.
+- **Points left on bench**: how many points the best possible lineup would have added in each week. Shorter bars are better.
+- **Waiver moves vs no moves**: points our waiver pickups added over keeping the drafted roster all season. **Cumulative advantage** is the running total.
+- **Draft vs pure ADP**: the season points of our drafted roster compared with a roster drafted by average draft position (ADP) alone.
