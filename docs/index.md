@@ -22,5 +22,6 @@ flowchart LR
 |---|---|
 | Use the UI | [User guide](./user-guide/index.md) |
 | Run it locally or change the code | [Developer guide](./developer/index.md) |
+| Set the environment variables that point it at an API | [Running locally](./developer/running-locally.md#which-environment-variables-matter) |
 | Understand how sign-in works | [Authentication](./auth.md) |
 | Match colors and layout conventions | [Design system](./design-system.md) |
