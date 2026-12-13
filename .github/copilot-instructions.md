@@ -16,14 +16,13 @@
 - **Type check**: `npx tsc -b --noEmit`
 - **Build**: `npm run build` (Vite)
 - **Dev server**: `npm run dev`
-- **No test framework exists** — validation is manual + CI checks above
+- **Unit tests**: `npm test` (Vitest)
+- Validation is these checks plus the manual checklist below
 
-### Image Deployment Automation (Current Direction)
+### Image deployment
 
-- `fantasy-web-ui` CI (`.github/workflows/ci.yml`) is responsible for build/push to GHCR only.
-- Cross-repo image ref mutation from this repo is deprecated (`.github/workflows/update-infra-image.yml`).
-- Preferred rollout path is Argo CD Image Updater in `fantasy-infra` with git write-back.
-- Default policy target is digest pinning (`image@sha256:...`) for reproducible deploys.
+- CI (`.github/workflows/ci.yml`) builds and pushes the image to GHCR only.
+- This repo doesn't change image references in other repos. Rollout is the deployment's job: Argo CD Image Updater can write digest pins (`image@sha256:...`) to the `fantasy-infra` chart's values.
 
 ### Component Hierarchy
 
@@ -67,18 +66,15 @@ Maintains real-time draft status via SSE:
 - Only emits when payload actually changes
 - **Critical for practice mode**: UI gates all renders to streams where `status.league_id === practiceConfig.league_id && status.season === practiceConfig.season` to avoid rendering stale data from a previous draft
 
-## Issue #6 & #7: Practice Parity Implementation
+## Practice mode
 
-### Background
+Practice mode has full Draft Day parity: live picks, recommendations and optional interventions.
 
-**Issue #6**: Accept test run with zero intervention (manual verification)
-**Issue #7**: Full Draft Day parity in practice mode (live picks, recommendations, optional interventions)
+### How it works
 
-### What's Implemented (Issue #7)
+1. **Type support**: `DraftConfig` carries `mode: 'live'|'practice'` in `src/api/types.ts`
 
-1. **Type support**: Added `mode: 'live'|'practice'` to `DraftConfig` in `src/api/types.ts`
-
-2. **Backend targeting**: Updated `startDraftSync(leagueId?: string)` to send `?league_id=...` so practice and live drafts can run independently
+2. **Backend targeting**: `startDraftSync(leagueId?: string)` sends `?league_id=...` so practice and live drafts can run independently
 
 3. **Practice screen flow** (`src/components/PracticeDraftScreen.tsx`):
    - Room URL input + auto-parse league/team/season from query params
@@ -103,10 +99,9 @@ Maintains real-time draft status via SSE:
 
 **Root Cause**: Backend (`fantasy-core-pipeline` deployment) missing `DRAFT_SYNC_IMAGE` env var
 
-**Fix**: Merge `fantasy-infra` PR that adds `DRAFT_SYNC_IMAGE` to `base/core-pipeline/fastapi-deployment.yaml`, then force-sync K8s:
+**Fix**: Set `DRAFT_SYNC_IMAGE` on the core deployment (the `fantasy-infra` chart sets it), then restart core:
 ```bash
-kubectl apply -k /path/to/fantasy-infra/overlays/draft-day
-kubectl rollout restart deployment/fantasy-core-pipeline -n default
+kubectl rollout restart deployment/fantasy-core-pipeline -n <namespace>
 ```
 
 Then retry practice draft in UI.
@@ -115,7 +110,7 @@ Then retry practice draft in UI.
 
 **Likely causes**:
 1. Room sync job created but never connected (check `/v1/draft/practice/sync-job/status`)
-2. Draft listener job never started (check backend logs: `kubectl logs -n default deployment/fantasy-core-pipeline`)
+2. Draft listener job never started (check backend logs: `kubectl logs -n <namespace> deployment/fantasy-core-pipeline`)
 3. Stream is stale (`status.league_id` or `status.season` mismatch with active practice config)
 
 **Debug**:
@@ -160,7 +155,7 @@ Before merging:
 
 1. **Type safety**: `npx tsc -b --noEmit` passes (no implicit `any`)
 2. **Build**: `npm run build` succeeds
-3. **Lint**: `npm run lint` passes (ESLint + oxlint)
+3. **Lint**: `npm run lint` passes (oxlint)
 4. **Manual tests**:
    - Live Draft Day: open ConfigScreen, enter valid league/team/season, play picks should flow
    - Practice Draft: paste real ESPN practice room URL, confirm league/team auto-populate, start sync, verify both jobs run, picks stream in
@@ -169,35 +164,10 @@ Before merging:
 
 ## Deployment
 
-Deployed via Vite/Docker → `fantasy-infra` K8s deployment (`base/web-ui/deployment.yaml` or overlays). See `fantasy-infra/.github/copilot-instructions.md` for deployment flow.
+Built with Vite and Docker, and deployed by the `fantasy-infra` Helm chart. See that repo's `.github/copilot-instructions.md` for the deployment flow.
 
-During the Argo CD Image Updater migration, do not add new cross-repo tag-bump logic in this repo.
+## Related Repos
 
-## Related Repos & Links
-
-- **fantasy-core-pipeline**: Publishes `/v1/draft/*` API that this UI consumes
-  - Issue: fantasy-core-pipeline#47 (practice mode config support — CORE-18)
-  - Issue: fantasy-core-pipeline#48 (practice listener startup)
-  
-- **fantasy-infra**: K8s deployment
-  - Issue: fantasy-infra#40 (add `DRAFT_SYNC_IMAGE` env var)
-
-- **fantasy-browser-worker**: Draft-click automation
-  - Used by both live (`fantasy-browser-worker#32` for draft selection) and practice modes
-
-- **GitHub Project**: Fantasy Manager — tracks cross-repo interdependencies
-
-## Future Enhancements
-
-- [ ] Add test framework (Jest + React Testing Library)
-- [ ] Persist draft configs to backend (DB) instead of localStorage
-- [ ] Add signal-based reactivity library (replace useState chains)
-- [ ] Multi-league dashboard (watch live + practice in same session)
-- [ ] Export draft summary as CSV/PDF after completion
-- [ ] Dark mode toggle
-
----
-
-**Last Updated**: August 21, 2026  
-**Related Issues**: fantasy-web-ui#6, fantasy-web-ui#7 (practice parity)
-
+- **fantasy-core-pipeline**: Publishes the `/v1/draft/*` API that this UI consumes, including practice-mode config and listener startup.
+- **fantasy-infra**: The Helm chart that deploys the UI, including the `DRAFT_SYNC_IMAGE` setting core needs for practice drafts.
+- **fantasy-browser-worker**: Draft-click automation, used by both live and practice modes.
