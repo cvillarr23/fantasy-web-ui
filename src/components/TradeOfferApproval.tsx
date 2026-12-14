@@ -68,10 +68,10 @@ function OfferApprovalDialog({ config, offer, counterparty, disabled, finalMessa
   }
   async function review() {
     if (!eligible || !begin()) return
-    // Pending verification is invalidated when this reviewed scope or offer unmounts.
     setOpen(true); setVerified(false); setChecked(false); setLabel(''); setMessage(''); setLiveScore(null)
     try {
       await verify()
+      // A pending verification is dropped when this reviewed scope or offer unmounts.
       if (!isActive()) return
       if (isProposalEvaluation(offer.evaluation)) {
         const score = await scoreTrade({ ...offer.evaluation.request, league_id: config.league_id,

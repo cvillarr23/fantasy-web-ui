@@ -68,7 +68,6 @@ export function ConfirmModal({
   actions,
   actionsJustify,
 }: Props) {
-  const locked = busy
   const reviewField = review && (
     <Checkbox
       label={review.label}
@@ -85,9 +84,9 @@ export function ConfirmModal({
       }}
       title={title}
       size={size}
-      closeOnClickOutside={!locked}
-      closeOnEscape={!locked}
-      withCloseButton={!locked}
+      closeOnClickOutside={!busy}
+      closeOnEscape={!busy}
+      withCloseButton={!busy}
     >
       <Stack>
         {children}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { Alert, Badge, Button, Checkbox, Group, Stack, Switch, Text } from '@mantine/core'
+import { useGuardedAction } from '../hooks/useGuardedAction'
 import { ConfirmModal } from './ui/ConfirmModal'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getAction, type MovePlayer, type MovePreview, previewMove } from '../api/dashboard'
@@ -190,13 +191,17 @@ export function MoveOverviewPage() {
     },
     onError: (e) => setError(String(e)),
   })
-  const busy = reviewMutation.isPending || submitMutation.isPending
+  // The mutation's pending state reaches the render a tick late, so the guard stops a fast
+  // second click from sending a second claim.
+  const submitGuard = useGuardedAction()
+  const busy = reviewMutation.isPending || submitMutation.isPending || submitGuard.busy
   function review() {
     reviewMutation.mutate()
   }
   function submit() {
     if (!confirmed || invalidWaiver || chainUnchecked) return
-    submitMutation.mutate(confirmed)
+    // Failures are reported by the mutation's onError.
+    void submitGuard.run(() => submitMutation.mutateAsync(confirmed).catch(() => undefined))
   }
   function chooseDrop(espnId: string | null) {
     setTracking(null)

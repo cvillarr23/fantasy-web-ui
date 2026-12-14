@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
+import { useGuardedAction } from '../../hooks/useGuardedAction'
 import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { Alert, Badge, Button, Group, Modal, Stack, Text } from '@mantine/core'
@@ -40,7 +41,7 @@ export function WaiverIrMoveButton({ player, config, week, onQueued }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [queued, setQueued] = useState<Queued | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const inFlight = useRef(false)
+  const guard = useGuardedAction()
   const espnId = player.espn_id
   const mutation = useMutation({
     mutationFn: async () => {
@@ -55,8 +56,7 @@ export function WaiverIrMoveButton({ player, config, week, onQueued }: Props) {
   }, queryClient)
 
   async function confirm() {
-    if (inFlight.current) return
-    inFlight.current = true
+    if (!guard.begin()) return
     setError(null)
     try {
       const accepted = await mutation.mutateAsync()
@@ -66,7 +66,7 @@ export function WaiverIrMoveButton({ player, config, week, onQueued }: Props) {
     } catch (err) {
       setError(errorText(err))
     } finally {
-      inFlight.current = false
+      guard.end()
     }
   }
 
