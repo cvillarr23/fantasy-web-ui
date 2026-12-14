@@ -2,6 +2,7 @@ import type { Preview } from '@storybook/react-vite'
 import { MantineProvider } from '@mantine/core'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { configure } from 'storybook/test'
 import { storybookTheme } from './theme'
 import '@mantine/core/styles.css'
 import '@mantine/charts/styles.css'
@@ -11,6 +12,10 @@ import '../src/App.css'
 import { queryClient } from '../src/api/queryClient'
 import { cssVariablesResolver, palette, theme } from '../src/theme'
 import { restoreFetch } from './mockFetch'
+
+// The 1s default for findBy*/waitFor is too tight when several browsers share a loaded host;
+// the per-test timeout in vitest.config.ts is what bounds a story that is actually stuck.
+configure({ asyncUtilTimeout: 5000 })
 
 const appDefaults = queryClient.getDefaultOptions()
 
@@ -31,6 +36,8 @@ const preview: Preview = {
     return () => {
       restoreFetch()
       queryClient.clear()
+      sessionStorage.clear()
+      localStorage.clear()
     }
   },
   decorators: [

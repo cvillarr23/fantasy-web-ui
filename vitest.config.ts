@@ -26,7 +26,10 @@ export default defineConfig({
         },
         test: {
           name: 'storybook',
-          browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: 'chromium' }] },
+          // A stuck story should fail within seconds with its own name, not hold the job until the CI cap.
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
+          browser: { enabled: true, headless: true, provider: playwright(), connectTimeout: 60_000, instances: [{ browser: 'chromium' }] },
         },
       },
     ],

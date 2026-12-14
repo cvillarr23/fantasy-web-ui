@@ -12,8 +12,11 @@ export interface MockRoute {
 }
 
 const realFetch = globalThis.fetch
+// Bumped on restore so a delayed response from a finished story is dropped, not delivered to the next.
+let generation = 0
 
 export function mockFetch(routes: MockRoute[]) {
+  const mine = ++generation
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.href)
     const target = url.pathname + url.search
@@ -25,7 +28,10 @@ export function mockFetch(routes: MockRoute[]) {
     )
     if (!route) return new Response(JSON.stringify({ detail: `No story mock for ${method} ${target}` }), { status: 404 })
     if (route.delay === 'never') return new Promise<Response>(() => {})
-    if (route.delay) await new Promise((resolve) => setTimeout(resolve, route.delay as number))
+    if (route.delay) {
+      await new Promise((resolve) => setTimeout(resolve, route.delay as number))
+      if (generation !== mine) return new Promise<Response>(() => {})
+    }
     const body = typeof route.body === 'function' ? (route.body as (b: unknown) => unknown)(init?.body ? JSON.parse(String(init.body)) : undefined) : route.body
     return new Response(JSON.stringify(body ?? null), {
       status: route.status ?? 200,
@@ -35,5 +41,6 @@ export function mockFetch(routes: MockRoute[]) {
 }
 
 export function restoreFetch() {
+  generation++
   globalThis.fetch = realFetch
 }
