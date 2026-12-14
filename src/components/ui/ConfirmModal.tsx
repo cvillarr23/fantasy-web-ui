@@ -33,6 +33,7 @@ interface Props {
   error?: string
   confirmLabel?: ReactNode
   confirmDisabled?: boolean
+  confirmLoading?: boolean
   onConfirm?: () => void
   cancelLabel?: string
   /** After a final outcome the footer shows Close plus these actions instead of Cancel/Confirm. */
@@ -59,6 +60,7 @@ export function ConfirmModal({
   error,
   confirmLabel,
   confirmDisabled,
+  confirmLoading,
   onConfirm,
   cancelLabel = 'Cancel',
   done = false,
@@ -116,7 +118,7 @@ export function ConfirmModal({
             <Button variant="default" disabled={busy} onClick={onClose}>
               {cancelLabel}
             </Button>
-            <Button disabled={confirmDisabled} onClick={onConfirm}>
+            <Button disabled={confirmDisabled} loading={confirmLoading} onClick={onConfirm}>
               {confirmLabel}
             </Button>
           </Group>
