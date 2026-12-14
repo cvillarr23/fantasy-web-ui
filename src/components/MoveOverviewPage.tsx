@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
-import { Alert, Badge, Button, Checkbox, Group, Modal, Stack, Switch, Text } from '@mantine/core'
+import { Alert, Badge, Button, Checkbox, Group, Stack, Switch, Text } from '@mantine/core'
+import { useGuardedAction } from '../hooks/useGuardedAction'
+import { ConfirmModal } from './ui/ConfirmModal'
 import { Link, useSearchParams } from 'react-router-dom'
 import { getAction, type MovePlayer, type MovePreview, previewMove } from '../api/dashboard'
 import { triggerWaiverClaim } from '../api/client'
@@ -189,13 +191,17 @@ export function MoveOverviewPage() {
     },
     onError: (e) => setError(String(e)),
   })
-  const busy = reviewMutation.isPending || submitMutation.isPending
+  // The mutation's pending state reaches the render a tick late, so the guard stops a fast
+  // second click from sending a second claim.
+  const submitGuard = useGuardedAction()
+  const busy = reviewMutation.isPending || submitMutation.isPending || submitGuard.busy
   function review() {
     reviewMutation.mutate()
   }
   function submit() {
     if (!confirmed || invalidWaiver || chainUnchecked) return
-    submitMutation.mutate(confirmed)
+    // Failures are reported by the mutation's onError.
+    void submitGuard.run(() => submitMutation.mutateAsync(confirmed).catch(() => undefined))
   }
   function chooseDrop(espnId: string | null) {
     setTracking(null)
@@ -464,50 +470,53 @@ export function MoveOverviewPage() {
           </Stack>
         )}
         {error && !data && <Alert color="red">{error}</Alert>}
-        <Modal
+        <ConfirmModal
           opened={Boolean(confirmed)}
-          onClose={() => !busy && setConfirmed(null)}
+          onClose={() => setConfirmed(null)}
           title={dryRun ? 'Confirm waiver dry run' : 'Confirm live waiver claim'}
+          busy={busy}
+          error={error ?? undefined}
+          actions={
+            <>
+              <Button loading={busy} onClick={() => void submit()}>
+                {dryRun ? 'Run dry run' : 'Confirm claim'}
+              </Button>
+              {submitMutation.isPending && <OperationProgress label="Submitting claim to ESPN" />}
+            </>
+          }
         >
-          <Stack>
-            <Text>
-              Add <strong>{confirmed?.incoming[0]?.name}</strong>
-              {confirmed?.outgoing[0] ? (
-                <>
-                  {' '}
-                  and drop <strong>{confirmed.outgoing[0].name}</strong>
-                </>
-              ) : (
-                ' without dropping a player'
-              )}
-              .{' '}
-              {dryRun
-                ? 'The worker checks your roster and logs the claim without submitting it.'
-                : 'This submits a real ESPN claim against your current roster.'}
-            </Text>
-            {afterIrMove && (
-              <Text size="sm">
-                This claim waits for your IR move to be verified on ESPN, and is cancelled if that move fails.
-              </Text>
+          <Text>
+            Add <strong>{confirmed?.incoming[0]?.name}</strong>
+            {confirmed?.outgoing[0] ? (
+              <>
+                {' '}
+                and drop <strong>{confirmed.outgoing[0].name}</strong>
+              </>
+            ) : (
+              ' without dropping a player'
             )}
-            <Checkbox
-              label="Dry run (don't submit to ESPN)"
-              checked={dryRun}
-              onChange={(e) => setDryRun(e.currentTarget.checked)}
-              disabled={busy}
-            />
-            {confirmed?.warnings.map((warning, i) => (
-              <Alert color="yellow" key={i}>
-                {warning}
-              </Alert>
-            ))}
-            {error && <Alert color="red">{error}</Alert>}
-            <Button loading={busy} onClick={() => void submit()}>
-              {dryRun ? 'Run dry run' : 'Confirm claim'}
-            </Button>
-            {submitMutation.isPending && <OperationProgress label="Submitting claim to ESPN" />}
-          </Stack>
-        </Modal>
+            .{' '}
+            {dryRun
+              ? 'The worker checks your roster and logs the claim without submitting it.'
+              : 'This submits a real ESPN claim against your current roster.'}
+          </Text>
+          {afterIrMove && (
+            <Text size="sm">
+              This claim waits for your IR move to be verified on ESPN, and is cancelled if that move fails.
+            </Text>
+          )}
+          <Checkbox
+            label="Dry run (don't submit to ESPN)"
+            checked={dryRun}
+            onChange={(e) => setDryRun(e.currentTarget.checked)}
+            disabled={busy}
+          />
+          {confirmed?.warnings.map((warning, i) => (
+            <Alert color="yellow" key={i}>
+              {warning}
+            </Alert>
+          ))}
+        </ConfirmModal>
       </Stack>
     </div>
   )

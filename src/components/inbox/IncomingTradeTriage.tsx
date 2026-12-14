@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react'
-import { Alert, Button, Group, Modal, Stack, TextInput } from '@mantine/core'
+import { useState } from 'react'
+import { Alert, Button, Group, TextInput } from '@mantine/core'
+import { useGuardedAction } from '../../hooks/useGuardedAction'
+import { ConfirmModal } from '../ui/ConfirmModal'
 import { triageIncoming } from '../../api/tradeInbox'
 import { validApprover } from '../../api/tradeApproval'
 import type { IncomingTrade, TriageState } from '../../api/tradeInboxTypes'
@@ -19,18 +21,16 @@ export function IncomingTradeTriage({
   const [open, setOpen] = useState(false)
   const [label, setLabel] = useState('')
   const [until, setUntil] = useState('')
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const lock = useRef(false)
+  const { busy, begin, end } = useGuardedAction()
   async function save(state: TriageState) {
-    if (lock.current || disabled || !validApprover(label)) return
+    if (disabled || !validApprover(label)) return
     const date = futureSnooze(until)
     if (state === 'snoozed' && !date) {
       setError('Choose a future snooze time.')
       return
     }
-    lock.current = true
-    setBusy(true)
+    if (!begin()) return
     setError('')
     try {
       await triageIncoming(row.espn_transaction_id, {
@@ -45,8 +45,7 @@ export function IncomingTradeTriage({
       )
       setOpen(false)
     } finally {
-      lock.current = false
-      setBusy(false)
+      end()
       refresh()
     }
   }
@@ -63,24 +62,18 @@ export function IncomingTradeTriage({
         Snooze or dismiss…
       </Button>
       {error && !open && <Alert color="yellow">{error}</Alert>}
-      <Modal
+      <ConfirmModal
         opened={open}
-        onClose={() => {
-          if (!busy) setOpen(false)
-        }}
+        onClose={() => setOpen(false)}
         title="Snooze or dismiss"
-        closeOnClickOutside={!busy}
-        closeOnEscape={!busy}
-        withCloseButton={!busy}
-      >
-        <Stack>
-          <TextInput
-            label="Your name"
-            description="Saved with the change so others in your league can see who made it."
-            value={label}
-            disabled={busy}
-            onChange={(e) => setLabel(e.currentTarget.value)}
-          />
+        busy={busy}
+        approver={{
+          label: 'Your name',
+          description: 'Saved with the change so others in your league can see who made it.',
+          value: label,
+          onChange: setLabel,
+        }}
+        extraChecks={
           <TextInput
             type="datetime-local"
             label="Snooze until"
@@ -89,7 +82,9 @@ export function IncomingTradeTriage({
             disabled={busy}
             onChange={(e) => setUntil(e.currentTarget.value)}
           />
-          {error && <Alert color="red">{error}</Alert>}
+        }
+        error={error}
+        actions={
           <Group gap="xs">
             {(
               [
@@ -111,8 +106,8 @@ export function IncomingTradeTriage({
               </Button>
             ))}
           </Group>
-        </Stack>
-      </Modal>
+        }
+      />
     </>
   )
 }

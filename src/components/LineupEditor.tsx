@@ -6,13 +6,15 @@ import {
   type CollisionDetection, type DragEndEvent,
 } from '@dnd-kit/core'
 import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
-import { Alert, Badge, Button, Checkbox, Group, Modal, Radio, Stack, Text, Tooltip } from '@mantine/core'
+import { Alert, Badge, Button, Checkbox, Group, Radio, Stack, Text, Tooltip } from '@mantine/core'
 import { buildSuggestions, planHint } from './lineupSuggestions'
 import { ApiError, getCurrentWeek, triggerLineupSwap } from '../api/client'
 import { getAction, type ActivityAction } from '../api/dashboard'
 import { queryClient } from '../api/queryClient'
 import { lineupRosterQuery } from '../api/weekReads'
 import { useToast } from '../hooks/useToast'
+import { useGuardedAction } from '../hooks/useGuardedAction'
+import { ConfirmModal } from './ui/ConfirmModal'
 import { RosterQuickActions } from './RosterQuickActions'
 import { irMoveIdempotencyKey, irMoveInstruction, irSwapCandidates, irSwapIdempotencyKey, irSwapInstructions } from './irMoves'
 import { lineupSections } from './lineupSections'
@@ -845,7 +847,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   const [queuedIr, setQueuedIr] = useState<Record<string, QueuedIrMove>>({})
   // Mutation state reaches the render a tick late, so a fast second click would otherwise
   // start a second send before the Confirm button shows it is busy.
-  const irInFlight = useRef(false)
+  const irGuard = useGuardedAction()
   const irMutation = useMutation({
     mutationFn: async (request: IrMoveRequest) => {
       const plan = irMovePlan(config, week, request)
@@ -865,8 +867,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
   }
 
   async function confirmIrMove(toIr: LineupPlayerLine | null) {
-    if (!irTarget || irInFlight.current) return
-    irInFlight.current = true
+    if (!irTarget || !irGuard.begin()) return
     setIrError(null)
     try {
       const { key, accepted } = await irMutation.mutateAsync({ line: irTarget, toIr })
@@ -882,7 +883,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
     } catch (err) {
       setIrError(irErrorMessage(err))
     } finally {
-      irInFlight.current = false
+      irGuard.end()
     }
   }
 
@@ -1173,13 +1174,20 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
       </Stack>
       <ToastLine toast={toast} />
 
-      <Modal
+      <ConfirmModal
         opened={irTarget !== null}
-        onClose={() => !irMutation.isPending && setIrTarget(null)}
+        onClose={() => setIrTarget(null)}
         title={irMoving ? 'Confirm live ESPN IR move' : 'Confirm live ESPN IR activation'}
+        busy={irMutation.isPending}
+        error={irError ?? undefined}
+        actionsJustify="flex-end"
+        confirmLabel={irMoving ? 'Confirm IR move' : 'Confirm activation'}
+        confirmLoading={irMutation.isPending}
+        confirmDisabled={irConfirmBlocked}
+        onConfirm={() => void confirmIrMove(irSwapPartner)}
       >
         {irTarget && (
-          <Stack>
+          <>
             <Text>
               {irMoving ? (
                 <>Move <strong>{irTarget.name}</strong> ({irTarget.position}, {irTarget.pro_team}) from {irTarget.slot} to IR on ESPN.</>
@@ -1224,18 +1232,9 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
               on injured reserve, and only with a free IR slot. This page can't see that answer,
               so check your roster and Activity after it's queued.
             </Text>
-            {irError && <Alert color="red">{irError}</Alert>}
-            <Group justify="flex-end">
-              <Button variant="default" onClick={() => setIrTarget(null)} disabled={irMutation.isPending}>
-                Cancel
-              </Button>
-              <Button onClick={() => void confirmIrMove(irSwapPartner)} loading={irMutation.isPending} disabled={irConfirmBlocked}>
-                {irMoving ? 'Confirm IR move' : 'Confirm activation'}
-              </Button>
-            </Group>
-          </Stack>
+          </>
         )}
-      </Modal>
+      </ConfirmModal>
       {openPlayerId && (
         <PlayerSummaryPopover
           playerId={openPlayerId}

@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Alert, Button, Checkbox, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Alert, Button, Checkbox, Stack, Text } from '@mantine/core'
 import { ApiError } from '../../api/client'
 import { validApprover } from '../../api/tradeApproval'
 import { retryableResponse, retryIncomingDecision } from '../../api/tradeResponseRetry'
@@ -9,6 +8,9 @@ import { readAttempt, recordAttempt, saveAttempt, useAttempt, reviewConflict } f
 import type { InboxAttempt } from './inboxState'
 import { OfferSides } from './OfferSides'
 import { otherItemsText } from './inboxSummary'
+import { useGuardedAction } from '../../hooks/useGuardedAction'
+import { ActivityLinkButton } from '../ui/ActivityLinkButton'
+import { ConfirmModal } from '../ui/ConfirmModal'
 
 export interface RetryableOffer {
   review_token: string
@@ -75,16 +77,8 @@ export function RetryResponseButton({
   const [label, setLabel] = useState('')
   const [checked, setChecked] = useState(false)
   const [reviewed, setReviewed] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
-  const lock = useRef(false)
-  const active = useRef(true)
-  useEffect(() => {
-    active.current = true
-    return () => {
-      active.current = false
-    }
-  }, [])
+  const { busy, isActive, begin, end } = useGuardedAction()
 
   if (!kind || !offer.response) return null
   const response = offer.response
@@ -100,15 +94,13 @@ export function RetryResponseButton({
   const done = outcome?.final === true || Boolean(attempt)
 
   async function confirm() {
-    if (lock.current || !ready) return
-    lock.current = true
-    setBusy(true)
+    if (!ready || !begin()) return
     setOutcome(null)
     let sent = false
     let marker: InboxAttempt | undefined
     try {
       await verify?.()
-      if (!active.current) return
+      if (!isActive()) return
       if (readAttempt(key)) throw new Error('An earlier retry requires reconciliation.')
       marker = {
         signature: JSON.stringify(offer),
@@ -136,7 +128,7 @@ export function RetryResponseButton({
         response: receipt,
         message: 'Retry queued — ESPN outcome unconfirmed.',
       })
-      if (active.current)
+      if (isActive())
         setOutcome({
           color: 'blue',
           message: 'Retry queued — ESPN outcome unconfirmed.',
@@ -154,11 +146,10 @@ export function RetryResponseButton({
       const next = failure(err)
       if (sent && marker)
         recordAttempt(key, next.final ? { ...marker, message: next.message } : null)
-      if (active.current) setOutcome(sent ? next : { ...next, final: false })
+      if (isActive()) setOutcome(sent ? next : { ...next, final: false })
     } finally {
-      lock.current = false
-      if (active.current) {
-        setBusy(false)
+      end()
+      if (isActive()) {
         setReviewed(false)
         setChecked(false)
       }
@@ -187,22 +178,44 @@ export function RetryResponseButton({
       {!open && message && (
         <Alert color={outcome?.color ?? 'yellow'}>
           <Text>{message}</Text>
-          <Button component={Link} to="/activity?tab=attention" variant="subtle">
-            Check in Activity ›
-          </Button>
+          <ActivityLinkButton />
         </Alert>
       )}
-      <Modal
+      <ConfirmModal
         opened={open}
-        onClose={() => {
-          if (!busy) setOpen(false)
-        }}
+        onClose={() => setOpen(false)}
         title={`Retry ${action}`}
-        closeOnClickOutside={!busy}
-        closeOnEscape={!busy}
-        withCloseButton={!busy}
+        busy={busy}
+        approver={{
+          label: 'Your name',
+          description: 'Saved with the request for the audit log.',
+          value: label,
+          onChange: setLabel,
+        }}
+        review={{
+          label: 'I reviewed these exact players and notes.',
+          checked: reviewed,
+          onChange: setReviewed,
+        }}
+        extraChecks={
+          kind === 'unknown' && (
+            <Checkbox
+              label="I checked ESPN and this offer wasn't answered."
+              checked={checked}
+              disabled={busy || done}
+              onChange={(e) => setChecked(e.currentTarget.checked)}
+            />
+          )
+        }
+        status={message && <Alert color={outcome?.color ?? 'yellow'}>{message}</Alert>}
+        done={done}
+        doneActions={<ActivityLinkButton />}
+        confirmLabel={`Retry ${action} and queue`}
+        confirmDisabled={!ready}
+        onConfirm={() => {
+          void confirm()
+        }}
       >
-        <Stack>
           <Text size="sm" c="dimmed">
             Team {offer.proposing_team_id} · ESPN offer {offer.espn_transaction_id} · Response{' '}
             {response.id}
@@ -230,54 +243,7 @@ export function RetryResponseButton({
               : `The earlier ${action} may already have reached ESPN. Retry only after checking ESPN shows this offer still pending and unanswered. The worker checks again before sending.`}{' '}
             Queueing does not confirm an ESPN outcome.
           </Alert>
-          <TextInput
-            label="Your name"
-            description="Saved with the request for the audit log."
-            value={label}
-            disabled={busy || done}
-            onChange={(e) => setLabel(e.currentTarget.value)}
-          />
-          <Checkbox
-            label="I reviewed these exact players and notes."
-            checked={reviewed}
-            disabled={busy || done}
-            onChange={(e) => setReviewed(e.currentTarget.checked)}
-          />
-          {kind === 'unknown' && (
-            <Checkbox
-              label="I checked ESPN and this offer wasn't answered."
-              checked={checked}
-              disabled={busy || done}
-              onChange={(e) => setChecked(e.currentTarget.checked)}
-            />
-          )}
-          {message && <Alert color={outcome?.color ?? 'yellow'}>{message}</Alert>}
-          {done && !busy ? (
-            <Group>
-              <Button variant="default" onClick={() => setOpen(false)}>
-                Close
-              </Button>
-              <Button component={Link} to="/activity?tab=attention" variant="subtle">
-                Check in Activity ›
-              </Button>
-            </Group>
-          ) : (
-            <Group>
-              <Button variant="default" disabled={busy} onClick={() => setOpen(false)}>
-                Cancel
-              </Button>
-              <Button
-                disabled={!ready}
-                onClick={() => {
-                  void confirm()
-                }}
-              >
-                Retry {action} and queue
-              </Button>
-            </Group>
-          )}
-        </Stack>
-      </Modal>
+      </ConfirmModal>
     </Stack>
   )
 }

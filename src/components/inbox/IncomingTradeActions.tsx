@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Alert,
   Button,
-  Checkbox,
   Group,
-  Modal,
   Stack,
   Text,
   Textarea,
-  TextInput,
 } from '@mantine/core'
+import { useGuardedAction } from '../../hooks/useGuardedAction'
+import { ConfirmModal } from '../ui/ConfirmModal'
 import { ApiError, getCurrentWeek } from '../../api/client'
 import { getIncomingTrades, publishIncoming } from '../../api/tradeInbox'
 import { validApprover } from '../../api/tradeApproval'
@@ -72,7 +71,6 @@ export function IncomingTradeActions({
   const key = attemptKey(config, row.espn_transaction_id)
   const attempt = useAttempt(key)
   const [action, setAction] = useState<InboxAction | null>(null)
-  const [busy, setBusy] = useState(false)
   const [verified, setVerified] = useState(false)
   const [checked, setChecked] = useState(false)
   const [label, setLabel] = useState('')
@@ -80,14 +78,7 @@ export function IncomingTradeActions({
   const [error, setError] = useState('')
   // Verification may refresh evidence, but approval stays bound to the displayed offer.
   const [reviewed, setReviewed] = useState(row)
-  const lock = useRef(false)
-  const active = useRef(true)
-  useEffect(() => {
-    active.current = true
-    return () => {
-      active.current = false
-    }
-  }, [])
+  const { busy, isActive, begin, end } = useGuardedAction()
   const retry = Boolean(attempt && retryProven(attempt, row))
   const blocked = disabled || Boolean(attempt && !retry)
 
@@ -116,11 +107,9 @@ export function IncomingTradeActions({
     return copies[0]
   }
   async function review(selected: InboxAction) {
-    if (lock.current || blocked || reasonFor(selected)) return
-    lock.current = true
+    if (blocked || reasonFor(selected) || !begin()) return
     setReviewed(row)
     setAction(selected)
-    setBusy(true)
     setVerified(false)
     setChecked(false)
     setLabel('')
@@ -128,19 +117,17 @@ export function IncomingTradeActions({
     setError('')
     try {
       await verify(selected, row)
-      if (active.current) setVerified(true)
+      if (isActive()) setVerified(true)
     } catch (err) {
-      if (active.current && !(err instanceof OfferChangedError))
+      if (isActive() && !(err instanceof OfferChangedError))
         setError(err instanceof Error ? err.message : 'Verification failed.')
     } finally {
-      lock.current = false
-      if (active.current) setBusy(false)
+      end()
     }
   }
   async function confirm() {
     if (
       !action ||
-      lock.current ||
       blocked ||
       !verified ||
       !checked ||
@@ -148,18 +135,17 @@ export function IncomingTradeActions({
       comment.length > 2000
     )
       return
-    lock.current = true
-    setBusy(true)
+    if (!begin()) return
     setError('')
     let sent = false
     let marker: InboxAttempt | undefined
     try {
       const current = await verify(action)
-      if (!active.current) return
+      if (!isActive()) return
       const normalized = comment.trim() || null
       const digest =
         action === 'counter' ? undefined : await decisionKey(current, action, normalized)
-      if (!active.current) return
+      if (!isActive()) return
       const existing = readAttempt(key)
       if (existing) {
         const prior = JSON.parse(existing) as InboxAttempt
@@ -223,12 +209,11 @@ export function IncomingTradeActions({
             : { ...marker, message, outcome: status === 404 ? 'failed' : 'uncertain' },
         )
       if (reviewConflict(err)) onOfferChanged(reviewed)
-      if (active.current && !reviewConflict(err) && !(err instanceof OfferChangedError))
+      if (isActive() && !reviewConflict(err) && !(err instanceof OfferChangedError))
         setError(sent ? message : reason)
     } finally {
-      lock.current = false
-      if (active.current) {
-        setBusy(false)
+      end()
+      if (isActive()) {
         if (sent) {
           setAction(null)
           setChecked(false)
@@ -295,17 +280,31 @@ export function IncomingTradeActions({
         </div>
       )}
       {error && !action && !attempt && <Alert color="yellow">{error}</Alert>}
-      <Modal
+      <ConfirmModal
         opened={action !== null}
-        onClose={() => {
-          if (!busy) setAction(null)
-        }}
+        onClose={() => setAction(null)}
         title={`Review ${action ?? 'response'}`}
-        closeOnClickOutside={!busy}
-        closeOnEscape={!busy}
-        withCloseButton={!busy}
+        busy={busy}
+        approver={{
+          label: 'Your name',
+          description: 'Saved with the request for the audit log.',
+          value: label,
+          onChange: setLabel,
+        }}
+        review={{
+          label: 'I reviewed these exact players and notes.',
+          checked,
+          onChange: setChecked,
+        }}
+        status={busy && !verified && <Text>Verifying current offer…</Text>}
+        error={action ? error : undefined}
+        actionsJustify="flex-end"
+        confirmLabel={action === 'counter' ? 'Queue negotiation' : `Queue ${action}`}
+        confirmDisabled={busy || !verified || !checked || !validApprover(label) || comment.length > 2000}
+        onConfirm={() => {
+          void confirm()
+        }}
       >
-        <Stack>
           <Text size="sm" c="dimmed">
             League {config.league_id} · Season {config.season} · Your team {config.team_id} ·
             Proposer {teamName} (team {reviewed.proposing_team_id}) · ESPN offer{' '}
@@ -343,38 +342,7 @@ export function IncomingTradeActions({
               error={comment.length > 2000 ? 'Maximum 2000 characters.' : undefined}
             />
           )}
-          <TextInput
-            label="Your name"
-            description="Saved with the request for the audit log."
-            value={label}
-            disabled={busy}
-            onChange={(e) => setLabel(e.currentTarget.value)}
-          />
-          <Checkbox
-            label="I reviewed these exact players and notes."
-            checked={checked}
-            disabled={busy}
-            onChange={(e) => setChecked(e.currentTarget.checked)}
-          />
-          {busy && !verified && <Text>Verifying current offer…</Text>}
-          {action && error && <Alert color="red">{error}</Alert>}
-          <Group justify="flex-end">
-            <Button variant="default" disabled={busy} onClick={() => setAction(null)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={
-                busy || !verified || !checked || !validApprover(label) || comment.length > 2000
-              }
-              onClick={() => {
-                void confirm()
-              }}
-            >
-              {action === 'counter' ? 'Queue negotiation' : `Queue ${action}`}
-            </Button>
-          </Group>
-        </Stack>
-      </Modal>
+      </ConfirmModal>
     </Stack>
   )
 }
