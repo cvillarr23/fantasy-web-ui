@@ -1,9 +1,9 @@
 import type { ReactNode, Ref } from 'react'
-import { Alert, Badge, Button, Group, Text } from '@mantine/core'
-import { Link } from 'react-router-dom'
+import { Alert, Badge, Group, Text } from '@mantine/core'
 import type { DraftConfig, TradeContextPlayer } from '../../api/types'
 import type { IncomingTrade } from '../../api/tradeInboxTypes'
 import { TeamLogo } from '../matchup/TeamLogo'
+import { ActivityLinkButton } from '../ui/ActivityLinkButton'
 import { StatTile } from '../ui/StatTile'
 import { IncomingTradeScoreSummary } from './IncomingTradeScoreSummary'
 import { IncomingTradeThread } from './IncomingTradeThread'
@@ -24,9 +24,7 @@ export function ResponseProgress({ title, lines, color = 'yellow', children }: {
         <Text key={`${line}:${i}`} size="sm">{line}</Text>
       ))}
       {children}
-      <Button component={Link} to="/activity?tab=attention" variant="subtle" size="compact-sm" px={0}>
-        Check in Activity ›
-      </Button>
+      <ActivityLinkButton size="compact-sm" px={0} />
     </Alert>
   )
 }
