@@ -6,6 +6,7 @@ import { PlayerCard } from './player/PlayerCard'
 import { useToast } from '../hooks/useToast'
 import type { DraftRecommendation } from '../api/types'
 import { ToastLine } from './ui/ToastLine'
+import { EmptyState } from './ui/EmptyState'
 
 interface Props {
   recommendation: DraftRecommendation
@@ -43,7 +44,7 @@ export function RecommendationPanel({ recommendation, pickNumber, isMyTurn, onDr
           <ListRowsSkeleton ordered rows={3} itemClassName="candidate-row" label="Loading recommendations" />
         ) : (
           <>
-            {candidates.length === 0 && <p className="muted">No recommendation yet.</p>}
+            {candidates.length === 0 && <EmptyState>No recommendation yet.</EmptyState>}
             <ol>
               {candidates.map((c) => {
                 const espnId = c.espn_id

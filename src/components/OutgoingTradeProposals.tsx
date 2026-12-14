@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ProposalMessage } from './ProposalMessage'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Badge, Button, Card, Group, SimpleGrid, Stack, Text } from '@mantine/core'
+import { Badge, Button, Card, Group, SimpleGrid, Stack, Text } from '@mantine/core'
+import { ErrorAlert } from './ui/ErrorAlert'
 import { getTeamNames } from '../api/client'
 import { queryClient } from '../api/queryClient'
 import type { DraftConfig, TradeOffer, TradeContextPlayer, TradeScore } from '../api/types'
@@ -74,10 +75,10 @@ export function OutgoingTradeProposals({ config, linkedOfferKey, players = [], w
         </SkeletonRegion>
       )}
       {query.isError && (
-        <Alert color="red" mb="md">
+        <ErrorAlert mb="md">
           Could not load outgoing proposals: {query.error.message}
           {Boolean(query.data?.length) && ' Previously loaded proposals are shown below and may be out of date.'}
-        </Alert>
+        </ErrorAlert>
       )}
       {!query.isError && query.data?.length === 0 && (
         <Text c="dimmed">No outgoing proposals awaiting approval.</Text>

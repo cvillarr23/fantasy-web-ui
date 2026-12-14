@@ -1,6 +1,7 @@
 import { InfoTip } from './ui/InfoTip'
 import { tradeGlossary } from './tradeScore/tradeGlossary'
 import { Alert, Button, Group, NativeSelect, SimpleGrid, Stack, Text } from '@mantine/core'
+import { ErrorAlert } from './ui/ErrorAlert'
 import type { DraftConfig } from '../api/types'
 import { useSelectedWeek, validWeek } from '../hooks/useSelectedWeek'
 import { useTradeContext } from '../hooks/useTradeContext'
@@ -36,10 +37,10 @@ export function TradeContextPanel({ config, controls }: { config: DraftConfig; c
       </Group>
       {!query.isEnabled && <Text>Select a valid league, season and week to load context.</Text>}
       {query.isEnabled && query.isPending && <SkeletonRegion label="Loading trade context"><TextSkeleton lines={5} /></SkeletonRegion>}
-      {query.isError && <Alert color="red" mt="sm">
+      {query.isError && <ErrorAlert mt="sm">
         Could not load trade context: {query.error.message}
         {data && ' Previously loaded context is shown below and may be out of date.'}
-      </Alert>}
+      </ErrorAlert>}
       {data && <Stack gap="md" mt="md">
         <dl className="trade-context-metadata" aria-label="League context metadata">
           <div><dt>League</dt><dd>{data.league_id}</dd></div>

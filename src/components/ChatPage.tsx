@@ -1,5 +1,6 @@
 import { startTransition, useRef, useState } from 'react'
 import { Alert, Button, Group, Paper, Stack, Text, Textarea } from '@mantine/core'
+import { ErrorAlert } from './ui/ErrorAlert'
 import { useQuery } from '@tanstack/react-query'
 import { PageSkeleton, SkeletonRegion, TextSkeleton } from './skeletons'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -137,9 +138,9 @@ export function ChatPage() {
         <PageHeader title="Assistant" level={1} subtitle="Ask about your roster or matchup. Conversations are saved; follow-ups use refreshed league context." />
 
         {history.error && (
-          <Alert color="red" title="Couldn't load this conversation">
+          <ErrorAlert title="Couldn't load this conversation">
             {history.error.message}
-          </Alert>
+          </ErrorAlert>
         )}
         {loadingHistory && (
           <SkeletonRegion label="Loading conversation">

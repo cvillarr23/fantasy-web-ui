@@ -15,6 +15,7 @@ import { TableRowsSkeleton } from './skeletons'
 import { Pager } from './ui/Pager'
 import { ErrorAlert } from './ui/ErrorAlert'
 import { formatNumber } from './ui/formatNumber'
+import { EmptyState } from './ui/EmptyState'
 
 export const FREE_AGENT_PAGE_SIZE = 25
 const POSITIONS = ['', 'QB', 'RB', 'WR', 'TE', 'K', 'D/ST']
@@ -236,7 +237,7 @@ export function FreeAgentBrowser({ config, week, openRosterSlots, onOpenPlayer }
           </Table.ScrollContainer>
           )}
           {data && data.free_agents.length === 0 && (
-            <Text size="sm" c="dimmed">No free agents match.</Text>
+            <EmptyState>No free agents match.</EmptyState>
           )}
           {data && data.total > 0 && (
             <Pager

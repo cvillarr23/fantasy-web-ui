@@ -1,11 +1,12 @@
 import { useId, useState } from 'react'
-import { Anchor, Badge, Group, Text } from '@mantine/core'
+import { Anchor, Badge, Group } from '@mantine/core'
 import { Link, useLocation } from 'react-router-dom'
 import type { GamePlayer, GameStatus } from '../../api/types'
 import { BreakdownTable } from '../player/BreakdownTable'
 import { statLineText } from '../player/liveGameState'
 import { formatPoints } from '../player/popoverFormat'
 import { SCORING_PATH } from './gameRoutes'
+import { EmptyState } from '../ui/EmptyState'
 
 interface Props {
   players: GamePlayer[]
@@ -108,7 +109,7 @@ function PlayerPoints({ player }: { player: GamePlayer }) {
 }
 
 function Breakdown({ player, status }: { player: GamePlayer; status: GameStatus | null }) {
-  if (status === 'not_started') return <Text size="sm" c="dimmed">No stats yet. This game hasn't started.</Text>
-  if (!player.breakdown?.length) return <Text size="sm" c="dimmed">No scoring breakdown for this player.</Text>
+  if (status === 'not_started') return <EmptyState>No stats yet. This game hasn't started.</EmptyState>
+  if (!player.breakdown?.length) return <EmptyState>No scoring breakdown for this player.</EmptyState>
   return <BreakdownTable lines={player.breakdown} />
 }

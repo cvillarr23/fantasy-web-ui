@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { Alert, Badge, Button, Checkbox, Group, Stack, Switch, Text } from '@mantine/core'
+import { ErrorAlert } from './ui/ErrorAlert'
 import { useGuardedAction } from '../hooks/useGuardedAction'
 import { ConfirmModal } from './ui/ConfirmModal'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -12,7 +13,6 @@ import { useDraftConfig } from '../hooks/useDraftConfig'
 import { useSelectedWeek } from '../hooks/useSelectedWeek'
 import { WeekSelector } from './ui/WeekSelector'
 import { ChartSkeleton, MoveSidesSkeleton, OperationProgress, SkeletonRegion } from './skeletons'
-import { ErrorAlert } from './ui/ErrorAlert'
 import { EmptyState } from './ui/EmptyState'
 import { InfoTip } from './ui/InfoTip'
 import { StatTile } from './ui/StatTile'
@@ -300,18 +300,18 @@ export function MoveOverviewPage() {
         </Group>
         {/* Problems with the move itself show whether or not the comparison loaded. */}
         {invalidWaiver && (
-          <Alert color="red">
+          <ErrorAlert>
             {afterIrMove
               ? 'A claim that waits for an IR move adds one player and drops nobody.'
               : 'Waivers support one addition and at most one drop per claim.'}
-          </Alert>
+          </ErrorAlert>
         )}
         {afterIrMove && (
           <Alert color="blue" title="Held for your IR move">
             Chained to IR move {afterIrMove}: the claim is held until ESPN confirms it.
           </Alert>
         )}
-        {chainProblem && <Alert color="red">{chainProblem}</Alert>}
+        {chainProblem && <ErrorAlert>{chainProblem}</ErrorAlert>}
         {query.isPending && Boolean(week) && (
           <SkeletonRegion label="Comparing eligible lineups">
             <Stack>
@@ -423,7 +423,7 @@ export function MoveOverviewPage() {
                       </Link>
                     </Alert>
                   )}
-                  {error && !confirmed && <Alert color="red">{error}</Alert>}
+                  {error && !confirmed && <ErrorAlert>{error}</ErrorAlert>}
                 </div>
               </div>
             </section>
@@ -469,7 +469,7 @@ export function MoveOverviewPage() {
             </Text>
           </Stack>
         )}
-        {error && !data && <Alert color="red">{error}</Alert>}
+        {error && !data && <ErrorAlert>{error}</ErrorAlert>}
         <ConfirmModal
           opened={Boolean(confirmed)}
           onClose={() => setConfirmed(null)}

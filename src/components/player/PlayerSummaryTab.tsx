@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import type { PlayerSummary } from '../../api/types'
 import { formatPoints } from './popoverFormat'
+import { EmptyState } from '../ui/EmptyState'
 
 interface Props {
   summary: PlayerSummary
@@ -25,7 +26,7 @@ export function PlayerSummaryTab({ summary, onOpenGame }: Props) {
         </SimpleGrid>
       )}
       {tiles.length === 0 && !summary.injury_status && (
-        <Text c="dimmed" size="sm">No live details yet for this player.</Text>
+        <EmptyState>No live details yet for this player.</EmptyState>
       )}
       {onOpenGame && eventId && (
         <Anchor component="button" type="button" size="sm" onClick={() => onOpenGame(eventId)}>

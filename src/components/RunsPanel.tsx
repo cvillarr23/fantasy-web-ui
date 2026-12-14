@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Alert, Badge, Group, Select, Table, Text } from '@mantine/core'
+import { ErrorAlert } from './ui/ErrorAlert'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   getJobs,
@@ -14,7 +15,6 @@ import {
 import { approvalTitle, isApprovalRun } from './jobs/approvalRun'
 import { EmptyState } from './ui/EmptyState'
 import { duration, isActiveRun, isWaitingRun, logIssues, plural, runLabel, runOutcome, runStamp, statusLabel } from './runFormat'
-import { ErrorAlert } from './ui/ErrorAlert'
 import { Pager } from './ui/Pager'
 import { CardListSkeleton } from './skeletons'
 
@@ -76,10 +76,10 @@ function JobHealthStrip({ onPickJob }: { onPickJob: (job: string) => void }) {
         <Alert color="yellow">Dead-letter queues could not be checked: the broker is unreachable.</Alert>
       )}
       {deadLetters.length > 0 && (
-        <Alert color="red" title="Dead-lettered queue messages">
+        <ErrorAlert title="Dead-lettered queue messages">
           {deadLetters.map((q) => `${q.queue}: ${q.messages}`).join(' · ')}. These actions failed
           for good and nothing retries them; inspect them in the RabbitMQ console.
-        </Alert>
+        </ErrorAlert>
       )}
       <details open>
         <summary>Jobs · {jobs.data.items.length} reporting</summary>

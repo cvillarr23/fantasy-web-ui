@@ -4,6 +4,7 @@ import { PlayerListSkeleton } from './skeletons'
 import type { LineupPlayerLine, LineupRosterResponse } from '../api/types'
 import { buildSuggestions, type Suggestion } from './lineupSuggestions'
 import { PlayerStatusBadges } from './player/PlayerStatusBadges'
+import { EmptyState } from './ui/EmptyState'
 
 interface Props {
   roster: LineupRosterResponse
@@ -18,7 +19,7 @@ export function LineupSuggestionPanel({ roster, suggestions = buildSuggestions(r
     <section className="lineup-suggestion-panel">
       <h3>Suggested moves</h3>
       {suggestions.length === 0 ? (
-        <Text c="dimmed" size="sm">No suggested moves this week.</Text>
+        <EmptyState>No suggested moves this week.</EmptyState>
       ) : (
         <ul className="lineup-suggestion-list">
           {suggestions.map(({ starter, benchPlayer, vorpDelta, explanation, applicable }) => (
