@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Checkbox, Group, Modal, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, SimpleGrid, Stack, Text } from '@mantine/core'
+import { useGuardedAction } from '../hooks/useGuardedAction'
+import { ConfirmModal } from './ui/ConfirmModal'
 import { ScoreVerdict } from './tradeScore/ScoreVerdict'
 import { isProposalEvaluation, isProposable } from './tradeScore/tradeScoreFormat'
 import { ApiError, scoreTrade } from '../api/client'
@@ -48,20 +50,12 @@ function OfferApprovalDialog({ config, offer, counterparty, disabled, finalMessa
   const [liveScore, setLiveScore] = useState<TradeScore | null>(null)
   const [open, setOpen] = useState(false)
   const [verified, setVerified] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [label, setLabel] = useState('')
   const [checked, setChecked] = useState(false)
   const [message, setMessage] = useState('')
-  const lock = useRef(false)
-  const lifecycle = useRef({ active: true })
+  const { busy, isActive, begin, end } = useGuardedAction()
   const currentScope = scope(config)
   const fingerprint = offerFingerprint(offer)
-  useEffect(() => {
-    const owner = lifecycle.current
-    owner.active = true
-    // Invalidate pending verification when this reviewed scope or offer unmounts.
-    return () => { owner.active = false }
-  }, [])
   const retryable = Boolean(attempt && !query.isFetching && !query.isError && query.data &&
     retryProven(attempt, query.data.filter(row => row.offer_key === key)))
   const eligible = validOfferKey(key) && (!offer.message_edited || finalMessage === (offer.message ?? '')) && !disabled && (!attempt || retryable) && !query.isError &&
@@ -73,37 +67,33 @@ function OfferApprovalDialog({ config, offer, counterparty, disabled, finalMessa
     return result.data.filter(row => row.offer_key === key)
   }
   async function review() {
-    if (lock.current || !eligible) return
-    lock.current = true
-    const owner = lifecycle.current
-    setOpen(true); setBusy(true); setVerified(false); setChecked(false); setLabel(''); setMessage(''); setLiveScore(null)
+    if (!eligible || !begin()) return
+    // Pending verification is invalidated when this reviewed scope or offer unmounts.
+    setOpen(true); setVerified(false); setChecked(false); setLabel(''); setMessage(''); setLiveScore(null)
     try {
       await verify()
-      if (!owner.active) return
+      if (!isActive()) return
       if (isProposalEvaluation(offer.evaluation)) {
         const score = await scoreTrade({ ...offer.evaluation.request, league_id: config.league_id,
           season: config.season, our_team_id: config.team_id, counterparty_team_id: offer.to_team_id!,
           send_espn_ids: offer.outgoing_player_ids, receive_espn_ids: offer.incoming_player_ids })
-        if (!owner.active) return
+        if (!isActive()) return
         setLiveScore(score)
         if (!isProposable(score)) throw new Error('The live score is not proposable. Review the players and coverage before approving.')
       }
       setVerified(true)
     }
-    catch (error) { if (owner.active) setMessage(error instanceof Error ? error.message : 'Could not verify the current outcome.') }
-    finally { lock.current = false; if (owner.active) setBusy(false) }
+    catch (error) { if (isActive()) setMessage(error instanceof Error ? error.message : 'Could not verify the current outcome.') }
+    finally { end() }
   }
   async function confirm() {
-    if (lock.current || !eligible || !verified || !checked || !validApprover(label)) return
-    lock.current = true
-    const owner = lifecycle.current
-    setBusy(true)
+    if (!eligible || !verified || !checked || !validApprover(label) || !begin()) return
     let sent = false
     let priorTrackingId: string | undefined
     const details = { configScope: currentScope, counterparty, fingerprint }
     try {
       const rows = await verify()
-      if (!owner.active) return
+      if (!isActive()) return
       priorTrackingId = rows.find(row => row.approval?.tracking_id)?.approval?.tracking_id
       const stored = readApprovalAttempt(key)
       if (stored && !retryProven(JSON.parse(stored), rows)) throw new Error('Approval is already pending or its outcome is unknown. Refresh status before retrying.')
@@ -131,10 +121,10 @@ function OfferApprovalDialog({ config, offer, counterparty, disabled, finalMessa
             priorTrackingId })
         }
       }
-      if (owner.active) setMessage(sent ? approvalError(error) : error instanceof Error ? error.message : 'Could not verify the current outcome.')
+      if (isActive()) setMessage(sent ? approvalError(error) : error instanceof Error ? error.message : 'Could not verify the current outcome.')
     } finally {
-      lock.current = false
-      if (owner.active) { setBusy(false); setVerified(false); setChecked(false); if (sent) setOpen(false) }
+      end()
+      if (isActive()) { setVerified(false); setChecked(false); if (sent) setOpen(false) }
       // Only reads are retried/refreshed; a failed HTTP write may already have published.
       void queryClient.invalidateQueries({ queryKey: ['outgoing-trade-proposals', config.league_id, config.team_id, config.season] })
       void query.refetch()
@@ -145,8 +135,18 @@ function OfferApprovalDialog({ config, offer, counterparty, disabled, finalMessa
     {attempt && !attempt.configScope && <Alert color="yellow">{attempt.message}</Alert>}
     {!validOfferKey(key) && <Text size="sm">Approval unavailable: no valid supplied offer key.</Text>}
     {message && !attempt && !open && <Alert color="yellow">{message}</Alert>}
-    <Modal opened={open} onClose={() => { if (!busy) setOpen(false) }} title="Review and approve" size="lg" closeOnClickOutside={!busy} closeOnEscape={!busy} withCloseButton={!busy}>
-      <Stack>
+    <ConfirmModal opened={open} onClose={() => setOpen(false)} title="Review and approve" size="lg" busy={busy}
+      review={{ label: "I've checked the players, the score and the message", checked, onChange: setChecked }} reviewFirst
+      approver={{ label: 'Approver name', description: 'Self-reported name for the approval audit; this is not a verified account identity.',
+        value: label, onChange: setLabel, error: label && !validApprover(label) ? 'Enter a nonblank name of at most 200 characters.' : undefined }}
+      status={<>
+        <Alert color="yellow">Approving queues this exact offer for the browser worker to send on ESPN. You can't edit it after you approve. If either roster has changed by then, the worker re-checks and stops.</Alert>
+        {busy && !verified && <Text>Verifying current offer…</Text>}
+      </>}
+      error={message}
+      confirmLabel={busy && verified ? 'Requesting approval…' : 'Approve and queue offer'}
+      confirmDisabled={busy || !verified || !eligible || !checked || !validApprover(label)}
+      onConfirm={() => { void confirm() }}>
         <Text size="sm" c="dimmed">League {config.league_id} · {config.season}{isProposalEvaluation(offer.evaluation) && ` · week ${offer.evaluation.request.week}`}</Text>
         <Text fw={600}>{counterparty} (Team {offer.to_team_id})</Text>
         {liveScore && <ScoreVerdict score={liveScore} live />}
@@ -163,15 +163,7 @@ function OfferApprovalDialog({ config, offer, counterparty, disabled, finalMessa
         {edited && <Text>{offer.message_edited && offer.edited_by ? `Edited by ${offer.edited_by}` : 'Edited by you'}</Text>}
         <Text component="blockquote" className="proposal-message" data-testid="approval-pitch">{finalMessage || 'No pitch provided.'}</Text>
         <Text size="xs" c="dimmed">Generated draft is kept with the offer.</Text>
-        <Checkbox label="I've checked the players, the score and the message" checked={checked} onChange={event => setChecked(event.currentTarget.checked)} disabled={busy} />
-        <TextInput label="Approver name" description="Self-reported name for the approval audit; this is not a verified account identity." value={label} onChange={event => setLabel(event.currentTarget.value)} disabled={busy} error={label && !validApprover(label) ? 'Enter a nonblank name of at most 200 characters.' : undefined} />
-        <Alert color="yellow">Approving queues this exact offer for the browser worker to send on ESPN. You can't edit it after you approve. If either roster has changed by then, the worker re-checks and stops.</Alert>
-        {busy && !verified && <Text>Verifying current offer…</Text>}
-        {message && <Alert color="red">{message}</Alert>}
-        <Group><Button variant="default" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
-          <Button disabled={busy || !verified || !eligible || !checked || !validApprover(label)} onClick={() => { void confirm() }}>{busy && verified ? 'Requesting approval…' : 'Approve and queue offer'}</Button></Group>
-      </Stack>
-    </Modal>
+    </ConfirmModal>
   </Stack>
 }
 export function TradeApprovalStatus({ config }: { config: DraftConfig }) {

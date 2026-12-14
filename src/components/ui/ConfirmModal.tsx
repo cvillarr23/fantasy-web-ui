@@ -25,6 +25,8 @@ interface Props {
   approver?: ApproverField
   /** The "I reviewed these exact players and notes." style acknowledgement. */
   review?: CheckField
+  /** Renders the acknowledgement above the approver name instead of below it. */
+  reviewFirst?: boolean
   extraChecks?: ReactNode
   /** Progress or notice content between the checks and the error. */
   status?: ReactNode
@@ -51,6 +53,7 @@ export function ConfirmModal({
   children,
   approver,
   review,
+  reviewFirst = false,
   extraChecks,
   status,
   error,
@@ -64,6 +67,14 @@ export function ConfirmModal({
   actionsJustify,
 }: Props) {
   const locked = busy
+  const reviewField = review && (
+    <Checkbox
+      label={review.label}
+      checked={review.checked}
+      disabled={busy || done}
+      onChange={(e) => review.onChange(e.currentTarget.checked)}
+    />
+  )
   return (
     <Modal
       opened={opened}
@@ -78,6 +89,7 @@ export function ConfirmModal({
     >
       <Stack>
         {children}
+        {reviewFirst && reviewField}
         {approver && (
           <TextInput
             label={approver.label}
@@ -88,14 +100,7 @@ export function ConfirmModal({
             onChange={(e) => approver.onChange(e.currentTarget.value)}
           />
         )}
-        {review && (
-          <Checkbox
-            label={review.label}
-            checked={review.checked}
-            disabled={busy || done}
-            onChange={(e) => review.onChange(e.currentTarget.checked)}
-          />
-        )}
+        {!reviewFirst && reviewField}
         {extraChecks}
         {status}
         {error && <Alert color="red">{error}</Alert>}
