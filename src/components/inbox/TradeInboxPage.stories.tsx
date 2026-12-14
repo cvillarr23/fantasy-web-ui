@@ -16,10 +16,13 @@ const REVIEW = /^\/v1\/trade\/incoming\?(?=.*status=all)/
 
 /** Every read the page makes; a story overrides the ones it changes. */
 function routes(overrides: MockRoute[] = []): MockRoute[] {
+  // One copy for both reads: the fixture stamps times from the clock, and a review that sees a
+  // different expiration than the list reports the offer as changed and closes its dialog.
+  const offers = inboxOffers()
   return [
     ...overrides,
-    { path: LIST, body: { offers: inboxOffers(), limit: 100, offset: 0 } },
-    { path: REVIEW, body: { offers: inboxOffers(), limit: 100, offset: 0 } },
+    { path: LIST, body: { offers, limit: 100, offset: 0 } },
+    { path: REVIEW, body: { offers, limit: 100, offset: 0 } },
     { path: /^\/v1\/trade\/incoming\/[^/]+\/thread/, body: inboxThread() },
     { path: /^\/v1\/trade\/context\?/, body: inboxTradeContext() },
     { path: /^\/v1\/matchup\/scoreboard\?/, body: scoreboardFixture() },
@@ -163,9 +166,11 @@ export const CounterReview: Story = {
     const card = offerCard(canvas, 'Red Zone Raiders')
     await waitFor(() => expect(card.getByRole('button', { name: 'Counter' })).toBeEnabled())
     await userEvent.click(card.getByRole('button', { name: 'Counter' }))
-    const dialog = within(await within(document.body).findByRole('dialog'))
+    // Select by name: a dialog from a previous review can still be fading out in the same document.
+    const dialog = within(await within(document.body).findByRole('dialog', { name: 'Review counter' }))
+    // The dialog fades in, so its text exists before it is visible; retry the visibility checks.
     await waitFor(() => expect(dialog.getByText(/nothing is sent to ESPN from here/)).toBeVisible())
-    await expect(dialog.getByText(/Jordan Avery/)).toBeVisible()
+    await waitFor(() => expect(dialog.getByText(/Jordan Avery/)).toBeVisible())
     await expect(dialog.getByRole('button', { name: 'Queue negotiation' })).toBeDisabled()
   },
 }

@@ -41,20 +41,23 @@ const firstRowName = (canvas: ReturnType<typeof within>) =>
 export const Default: Story = {
   play: async ({ canvas, canvasElement }) => {
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible()
-    await expect(canvas.getByText('Season 2026 · Week 7')).toBeVisible()
+    await expect(await canvas.findByText('Season 2026 · Week 7')).toBeVisible()
     await expect(await canvas.findByText('120 players valued')).toBeVisible()
-    await expect(canvas.getByRole('link', { name: 'Top VORP: Sample Receiver 1 +7.4' })).toHaveAttribute('href', '#vorp-row-core-QB-1')
+    await expect(await canvas.findByRole('link', { name: 'Top VORP: Sample Receiver 1 +7.4' })).toHaveAttribute('href', '#vorp-row-core-QB-1')
     await expect(await canvas.findByRole('link', { name: /Backtest 2025: \d+% of optimal/ })).toBeVisible()
-    const table = within(canvas.getByRole('table', { name: 'VORP by player' }))
+    const table = within(await canvas.findByRole('table', { name: 'VORP by player' }))
     await expect(table.getByRole('columnheader', { name: /VORP/ })).toHaveAttribute('aria-sort', 'descending')
     // Row 7 has no team from core and row 5 no projection: both show a dash, never zero.
     await expect(within(table.getAllByRole('row')[7]).getAllByRole('cell')[1]).toHaveTextContent('—')
     await expect(within(table.getAllByRole('row')[5]).getAllByRole('cell')[2]).toHaveTextContent('—')
-    await expect(canvas.getByText('1–50 of 120 players')).toBeVisible()
+    await expect(await canvas.findByText('1–50 of 120 players')).toBeVisible()
     await expect(canvas.queryByRole('combobox', { name: 'Sort by' })).toBeNull()
     await userEvent.click(table.getByRole('button', { name: 'What is VORP?' }))
     await expect(await body(canvasElement).findByRole('link', { name: 'Learn more in the glossary' })).toHaveAttribute('href', expect.stringContaining('glossary#vorp'))
     await userEvent.keyboard('{Escape}')
+    // The closing popover fades out and stays in the DOM; wait for it to go so the next lookup
+    // cannot match its link instead of the new popover's.
+    await waitFor(() => expect(body(canvasElement).queryByRole('link', { name: 'Learn more in the glossary' })).toBeNull())
     await userEvent.click(table.getByRole('button', { name: 'What is projected points?' }))
     await expect(await body(canvasElement).findByRole('link', { name: 'Learn more in the glossary' })).toHaveAttribute('href', expect.stringContaining('glossary#projected-points'))
   },
