@@ -7,6 +7,7 @@ import { useOpenScoringGuide } from '../hooks/useOpenScoringGuide'
 import { AutodraftBadge } from './player/AutodraftBadge'
 import { PlayerCard } from './player/PlayerCard'
 import { PlayerSummaryPopover } from './player/PlayerSummaryPopover'
+import { EmptyState } from './ui/EmptyState'
 
 interface Props {
   picks: DraftPickSummary[]
@@ -40,7 +41,7 @@ export function PickFeed({ picks, myTeamId, status, loading = false }: Props) {
 
   function renderPickList(list: DraftPickSummary[], emptyText: string) {
     if (list.length === 0) {
-      return <p className="muted">{emptyText}</p>
+      return <EmptyState>{emptyText}</EmptyState>
     }
     return (
       <ol reversed>

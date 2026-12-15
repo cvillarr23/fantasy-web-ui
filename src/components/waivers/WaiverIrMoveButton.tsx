@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useGuardedAction } from '../../hooks/useGuardedAction'
 import { Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
-import { Alert, Badge, Button, Group, Modal, Stack, Text } from '@mantine/core'
+import { Badge, Button, Group, Modal, Stack, Text } from '@mantine/core'
+import { ErrorAlert } from '../ui/ErrorAlert'
 import { ApiError, getCurrentWeek, triggerLineupSwap } from '../../api/client'
 import { queryClient } from '../../api/queryClient'
 import type { DraftConfig, LineupIrMove, WaiverPlayerSummary } from '../../api/types'
@@ -106,7 +107,7 @@ export function WaiverIrMoveButton({ player, config, week, onQueued }: Props) {
             ESPN can still refuse it: it only allows IR for players listed OUT or on injured reserve, and only with a free
             IR slot. Check your roster and Activity after it&apos;s queued.
           </Text>
-          {error && <Alert color="red">{error}</Alert>}
+          {error && <ErrorAlert>{error}</ErrorAlert>}
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirming(false)} disabled={mutation.isPending}>Cancel</Button>
             <Button onClick={() => void confirm()} loading={mutation.isPending}>Confirm IR move</Button>

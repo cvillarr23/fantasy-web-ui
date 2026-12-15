@@ -1,7 +1,8 @@
-import { Anchor, Stack, Table, Text, Title } from '@mantine/core'
+import { Anchor, Stack, Table, Title } from '@mantine/core'
 import type { PlayerSummary, WeeklyPoints } from '../../api/types'
 import { BreakdownTable } from './BreakdownTable'
 import { formatPoints, weeklyAverage } from './popoverFormat'
+import { EmptyState } from '../ui/EmptyState'
 
 interface Props {
   summary: PlayerSummary
@@ -23,7 +24,7 @@ export function PlayerStatsTab({ summary, onOpenScoringGuide }: Props) {
         </>
       )}
       {hasLog && <WeeklyLog log={log} />}
-      {!hasBreakdown && !hasLog && <Text c="dimmed" size="sm">No stats yet for this player.</Text>}
+      {!hasBreakdown && !hasLog && <EmptyState>No stats yet for this player.</EmptyState>}
       {onOpenScoringGuide && (
         <Anchor component="button" type="button" size="sm" onClick={onOpenScoringGuide}>
           How is this scored?

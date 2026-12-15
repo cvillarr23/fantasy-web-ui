@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
-import { Alert, Button, Group, Table, Text } from '@mantine/core'
+import { Button, Group, Table, Text } from '@mantine/core'
 import { InfoTip } from './ui/InfoTip'
 import { SkeletonRegion, TableRowsSkeleton } from './skeletons'
 import { useTeamNames } from '../hooks/useTeamNames'
 import { lineupGlossary } from './lineupGlossary'
 import { DEFICIT_POSITIONS, unavailableText, type Unavailable } from './lineupSummary'
 import type { RosterDeficitsResponse, RosterPositionDeficit } from '../api/types'
+import { EmptyState } from './ui/EmptyState'
 
 interface Props {
   deficits: RosterDeficitsResponse | null
@@ -58,7 +59,7 @@ export function RosterDeficitsGrid({ deficits, myTeamId, loading = false, updati
   if (entries.length === 0) {
     return (
       <section className="roster-deficits-grid" aria-label="Roster deficits by team and position">
-        <Alert color="gray">No roster data yet for this league/week.</Alert>
+        <EmptyState tone="alert">No roster data yet for this league/week.</EmptyState>
       </section>
     )
   }

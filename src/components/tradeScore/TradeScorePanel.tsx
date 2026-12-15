@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Button, Group, NativeSelect, Stack, Text } from '@mantine/core'
+import { Button, Group, NativeSelect, Stack, Text } from '@mantine/core'
+import { ErrorAlert } from '../ui/ErrorAlert'
 import { useMutation } from '@tanstack/react-query'
 import { ApiError, scoreTrade } from '../../api/client'
 import { queryClient } from '../../api/queryClient'
@@ -95,7 +96,7 @@ export function TradeScorePanel({ config, week, incoming, outgoing, controls, au
       {!scoring.isPending && scoring.variables && !current && (
         <Text size="sm" c="dimmed">Inputs changed — score again to see a result for this trade.</Text>
       )}
-      {current && scoring.isError && <Alert color="red" role="alert">{errorMessage(scoring.error)}</Alert>}
+      {current && scoring.isError && <ErrorAlert role="alert">{errorMessage(scoring.error)}</ErrorAlert>}
       {current && scoring.data && <>
         {scoredLive && <Text size="xs" c="dimmed">Scored live just now.</Text>}
         <TradeScoreBreakdown score={scoring.data} teamNames={teamNames} builder />

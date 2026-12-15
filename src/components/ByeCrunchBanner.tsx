@@ -8,6 +8,7 @@ import { byeOutlookQuery } from '../api/weekReads'
 import type { TradeCandidate } from '../api/tradeCandidateTypes'
 import type { DraftConfig, TeamByeOutlook, WaiverRecommendation } from '../api/types'
 import { byeFillIns, byeTradeFixes, FIXES_SHOWN } from './byeFixes'
+import { EmptyState } from './ui/EmptyState'
 
 
 
@@ -42,7 +43,7 @@ function WaiverFixes({ waivers, to }: { waivers: ByeFixes['waivers']; to: string
   return (
     <FixPanel title="Waiver fill-ins" hint={`top ${FIXES_SHOWN}`} seeAll={{ label: 'See all fill-ins', to }}>
       {waivers === undefined ? <Text size="sm" c="dimmed">Loading fill-ins…</Text>
-        : waivers.length === 0 ? <Text size="sm" c="dimmed">No free agents found for these weeks.</Text>
+        : waivers.length === 0 ? <EmptyState>No free agents found for these weeks.</EmptyState>
         : waivers.map((rec) => (
           <Link key={rec.free_agent.espn_id ?? rec.free_agent.name} to={to} className="bye-fix-row">
             <span>
@@ -63,7 +64,7 @@ function TradeFixes({ trades, to }: { trades: ByeFixes['trades']; to: string }) 
   return (
     <FixPanel title="Trade targets" hint={`top ${FIXES_SHOWN}`} seeAll={{ label: 'See all trades', to }}>
       {trades === undefined ? <Text size="sm" c="dimmed">Loading trades…</Text>
-        : trades.length === 0 ? <Text size="sm" c="dimmed">No proposable trades fix these weeks.</Text>
+        : trades.length === 0 ? <EmptyState>No proposable trades fix these weeks.</EmptyState>
         : trades.map((trade) => (
           <Link key={trade.candidate_key} to={to} className="bye-fix-row">
             <span>

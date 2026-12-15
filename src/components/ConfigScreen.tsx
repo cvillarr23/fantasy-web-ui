@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Alert, Button, NumberInput, Stack, TextInput } from '@mantine/core'
+import { Button, NumberInput, Stack, TextInput } from '@mantine/core'
+import { ErrorAlert } from './ui/ErrorAlert'
 import { setDraftConfig, startDraftSync } from '../api/client'
 import type { DraftConfig } from '../api/types'
 import { PageHeader } from './ui/PageHeader'
@@ -93,7 +94,7 @@ export function ConfigScreen({ initial, onConfigured }: Props) {
       <Button variant="default" loading={busy} onClick={handleStart}>
         {started ? 'Draft-sync job started ✓' : 'Start draft-sync job'}
       </Button>
-      {error && <Alert color="red" mt="md">{error}</Alert>}
+      {error && <ErrorAlert mt="md">{error}</ErrorAlert>}
     </div>
   )
 }

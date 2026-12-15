@@ -1,6 +1,7 @@
 import { ListRowsSkeleton } from './skeletons'
 import type { DraftStatusResponse } from '../api/types'
 import { buildPositionComparisonRows } from './positionComparison'
+import { EmptyState } from './ui/EmptyState'
 
 interface Props {
   status: DraftStatusResponse | null
@@ -26,7 +27,7 @@ export function RosterVsLeaguePanel({ status, myTeamId, loading = false }: Props
           label="Loading roster comparison"
         />
       ) : rows.length === 0 ? (
-        <p className="muted">Position-count aggregates are not available yet.</p>
+        <EmptyState>Position-count aggregates are not available yet.</EmptyState>
       ) : (
         <ul className="roster-comparison-list">
           {rows.map((row) => (

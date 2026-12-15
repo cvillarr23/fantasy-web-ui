@@ -20,6 +20,7 @@ import { TeamComparisonPanel } from './TeamComparisonPanel'
 import { TeamPositionGrid } from './TeamPositionGrid'
 import { useDraftStream } from '../hooks/useDraftStream'
 import { PageHeader } from './ui/PageHeader'
+import { ErrorAlert } from './ui/ErrorAlert'
 
 const ACTIVE_JOB_STORAGE_KEY = 'fantasy-web-ui.practice-sync-active'
 const PRACTICE_CONFIG_STORAGE_KEY = 'fantasy-web-ui.practice-config'
@@ -526,7 +527,7 @@ export function PracticeDraftScreen() {
       )}
 
       {!checking && tracking && !practiceConfig && (
-        <p className="muted">Missing saved practice config. End this run, then restart with league/team/season details.</p>
+        <ErrorAlert>Missing saved practice config. End this run, then restart with league/team/season details.</ErrorAlert>
       )}
 
       {!checking && tracking && practiceConfig && (
@@ -611,7 +612,7 @@ export function PracticeDraftScreen() {
         </div>
       )}
 
-      {error && <p className="error">{error}</p>}
+      {error && <ErrorAlert>{error}</ErrorAlert>}
     </div>
   )
 }

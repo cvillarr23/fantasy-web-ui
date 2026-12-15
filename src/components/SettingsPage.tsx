@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Alert, Button, NumberInput, Skeleton, Stack, TextInput } from '@mantine/core'
+import { ErrorAlert } from './ui/ErrorAlert'
 import { SkeletonRegion } from './skeletons'
 import type { DraftConfig } from '../api/types'
 import { useDraftConfig } from '../hooks/useDraftConfig'
@@ -78,7 +79,7 @@ function SettingsForm({ config, saveConfig }: {
         </Stack>
       </form>
       {saved && <Alert color="green" mt="md">Saved. This league/team now applies on every device.</Alert>}
-      {error && <Alert color="red" mt="md">{error}</Alert>}
+      {error && <ErrorAlert mt="md">{error}</ErrorAlert>}
     </div>
   )
 }

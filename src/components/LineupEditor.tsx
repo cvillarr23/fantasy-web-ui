@@ -7,6 +7,7 @@ import {
 } from '@dnd-kit/core'
 import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
 import { Alert, Badge, Button, Checkbox, Group, Radio, Stack, Text, Tooltip } from '@mantine/core'
+import { ErrorAlert } from './ui/ErrorAlert'
 import { buildSuggestions, planHint } from './lineupSuggestions'
 import { ApiError, getCurrentWeek, triggerLineupSwap } from '../api/client'
 import { getAction, type ActivityAction } from '../api/dashboard'
@@ -914,7 +915,7 @@ export function LineupEditor({ config, week = '', banner, weekPoints = null, onS
 
   if (rosterQuery.isLoading) return <LineupEditorSkeleton week={week} banner={banner} />
   // A failed background refresh keeps showing the cached roster.
-  if (!roster || !lineup) return error ? <>{banner}<Alert color="red">{error}</Alert></> : null
+  if (!roster || !lineup) return error ? <>{banner}<ErrorAlert>{error}</ErrorAlert></> : null
   if (roster.starters.length === 0 && roster.bench.length === 0) {
     return (
       <section className="lineup-editor" id="set-lineup">

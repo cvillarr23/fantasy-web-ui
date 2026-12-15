@@ -7,6 +7,7 @@ import { SkeletonRegion, TextSkeleton } from '../skeletons'
 import { PlayerNewsTab } from './PlayerNewsTab'
 import { PlayerStatsTab } from './PlayerStatsTab'
 import { PlayerSummaryTab } from './PlayerSummaryTab'
+import { ErrorAlert } from '../ui/ErrorAlert'
 
 interface Props {
   playerId: string
@@ -35,7 +36,7 @@ export function PlayerSummaryPopover({ playerId, onClose, onOpenGame, onOpenScor
       title={summary?.name ?? (error ? 'Unable to load player' : 'Player')}
       size="md"
     >
-      {error && <p className="error">Failed to load player summary: {error}</p>}
+      {error && <ErrorAlert>Failed to load player summary: {error}</ErrorAlert>}
       {!summary && !error && (
         <SkeletonRegion label="Loading player">
           <Skeleton height={14} width="60%" my="md" />

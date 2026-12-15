@@ -8,6 +8,7 @@ import { useOpenScoringGuide } from '../hooks/useOpenScoringGuide'
 import { MatchupBadge, ScarcityBadge } from './player/DraftSignalBadges'
 import { PlayerCard } from './player/PlayerCard'
 import { PlayerSummaryPopover } from './player/PlayerSummaryPopover'
+import { EmptyState } from './ui/EmptyState'
 
 interface Props {
   teamIds: string[]
@@ -84,7 +85,7 @@ export function TeamComparisonPanel({ teamIds: teamIdsFromStatus, teamRosters, t
       {loading ? (
         !collapsed && <SkeletonTeamColumns />
       ) : teamIds.length === 0 ? (
-        <p className="muted">No team data yet.</p>
+        <EmptyState>No team data yet.</EmptyState>
       ) : (
         !collapsed && (
           <>
@@ -192,7 +193,7 @@ function TeamColumn({
         ))}
       </div>
       {roster.length === 0 ? (
-        <p className="muted">No picks yet.</p>
+        <EmptyState>No picks yet.</EmptyState>
       ) : (
         <ol className="team-roster-list">
           {roster.map((pick) => {
