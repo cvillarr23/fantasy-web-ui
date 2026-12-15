@@ -1,8 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { palette } from '../../theme'
+import { palettes } from '../../theme'
 import { StatTile } from './StatTile'
 import { tradeGlossary } from '../tradeScore/tradeGlossary'
+
+// Stories render in the dark scheme unless they pin another.
+const palette = palettes.dark
 
 const meta = {
   title: 'UI/StatTile', component: StatTile,

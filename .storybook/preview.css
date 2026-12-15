@@ -1,0 +1,4 @@
+/* Docs pages render stories inside the dark docs chrome; paint each block in the story's scheme. */
+.docs-story {
+  background: var(--mantine-color-body);
+}

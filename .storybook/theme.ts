@@ -1,5 +1,7 @@
 import { themes } from 'storybook/theming'
-import { palette } from '../src/theme'
+import { palettes } from '../src/theme'
+
+const palette = palettes.dark
 
 export const storybookTheme = {
   ...themes.dark,

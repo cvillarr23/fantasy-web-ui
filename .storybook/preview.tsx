@@ -9,8 +9,9 @@ import '@mantine/charts/styles.css'
 import '@mantine/nprogress/styles.css'
 import '../src/index.css'
 import '../src/App.css'
+import './preview.css'
 import { queryClient } from '../src/api/queryClient'
-import { cssVariablesResolver, palette, theme } from '../src/theme'
+import { cssVariablesResolver, theme, type ColorScheme } from '../src/theme'
 import { restoreFetch } from './mockFetch'
 
 // The 1s default for findBy*/waitFor is too tight when several browsers share a loaded host;
@@ -23,11 +24,26 @@ const preview: Preview = {
   parameters: {
     layout: 'padded',
     controls: { expanded: true },
-    backgrounds: { options: { app: { name: 'App', value: palette.background } } },
+    // MantineProvider paints the canvas body in the selected scheme's ground.
+    backgrounds: { disable: true },
     docs: { theme: storybookTheme },
     options: { storySort: { order: ['Introduction', 'Patterns', 'UI', 'Player', 'Inputs', 'Status', 'Trade score', 'Inbox', 'Chat'] } },
   },
-  initialGlobals: { backgrounds: { value: 'app' } },
+  globalTypes: {
+    colorScheme: {
+      description: 'Color scheme for the stories',
+      toolbar: {
+        title: 'Color scheme',
+        icon: 'mirror',
+        items: [
+          { value: 'dark', title: 'Dark', icon: 'moon' },
+          { value: 'light', title: 'Light', icon: 'sun' },
+        ],
+        dynamicTitle: true,
+      },
+    },
+  },
+  initialGlobals: { colorScheme: 'dark' },
   // Every story starts from an empty cache and the real fetch; stories that need data
   // seed the cache or call mockFetch in their own beforeEach.
   beforeEach: () => {
@@ -41,9 +57,8 @@ const preview: Preview = {
     }
   },
   decorators: [
-    (Story, { parameters }) => (
-      // The app forces dark mode (src/main.tsx) and the palette has no light values.
-      <MantineProvider forceColorScheme="dark" theme={theme} cssVariablesResolver={cssVariablesResolver}>
+    (Story, { parameters, globals }) => (
+      <MantineProvider forceColorScheme={globals.colorScheme as ColorScheme} theme={theme} cssVariablesResolver={cssVariablesResolver}>
         <QueryClientProvider client={queryClient}>
           <MemoryRouter initialEntries={[(parameters.route as string | undefined) ?? '/']}>
             <Story />
