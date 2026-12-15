@@ -528,7 +528,7 @@ export function PracticeDraftScreen() {
       )}
 
       {!checking && tracking && !practiceConfig && (
-        <EmptyState>Missing saved practice config. End this run, then restart with league/team/season details.</EmptyState>
+        <ErrorAlert>Missing saved practice config. End this run, then restart with league/team/season details.</ErrorAlert>
       )}
 
       {!checking && tracking && practiceConfig && (

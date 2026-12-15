@@ -224,14 +224,14 @@ function ChatTurnAnswer({
       )
     case 'failed':
       return (
-        <Alert color="red">
+        <ErrorAlert>
           {turn.error}
           <Group mt="xs">
             <Button size="xs" variant="light" onClick={onRetry} disabled={!canRetry}>
               Retry
             </Button>
           </Group>
-        </Alert>
+        </ErrorAlert>
       )
     case 'unanswered':
       return (

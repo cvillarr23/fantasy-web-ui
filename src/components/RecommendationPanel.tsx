@@ -93,11 +93,11 @@ export function RecommendationPanel({ recommendation, pickNumber, isMyTurn, onDr
         {loading ? (
           <ListRowsSkeleton ordered rows={3} itemClassName="candidate-row" label="Loading recommendations" />
         ) : pickNumber === undefined ? (
-          <p className="muted">No active pick — nothing to compare yet.</p>
+          <EmptyState>No active pick — nothing to compare yet.</EmptyState>
         ) : !suggestion ? (
-          <p className="muted">ESPN hasn't published a suggestion for this pick yet.</p>
+          <EmptyState>ESPN hasn't published a suggestion for this pick yet.</EmptyState>
         ) : !isMyTurn ? (
-          <p className="muted">Not your turn yet — you'll be able to draft once the clock reaches your team.</p>
+          <EmptyState>Not your turn yet — you'll be able to draft once the clock reaches your team.</EmptyState>
         ) : (
           <ol>
             <li className="candidate-row">

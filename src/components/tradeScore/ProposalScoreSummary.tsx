@@ -5,6 +5,7 @@ import type { ProposalEvaluation, TradeOffer } from '../../api/types'
 import { reasonLabel } from './tradeScoreReasons'
 import { TradeScoreBreakdown } from './TradeScoreBreakdown'
 import { formatEvidenceValue, isProposalEvaluation, hasNoOfferHistory, hasOfferHistoryUnavailable, percentText, resolvePointer, signedScore } from './tradeScoreFormat'
+import { EmptyState } from '../ui/EmptyState'
 
 function PitchEvidence({ evaluation, message }: { evaluation: ProposalEvaluation; message: string | null | undefined }) {
   const pitch = evaluation.pitch
@@ -48,9 +49,9 @@ export function ProposalScoreSummary({ offer, teamNames, compact = false }: {
   // JSON can't carry undefined, so a missing field means the API didn't send evidence at all,
   // while null means the API looked and the generator stored none. Only null says "not stored".
   if (evaluation === undefined) {
-    body = <Text size="sm" c="dimmed">Score evidence isn't available from the API for this proposal.</Text>
+    body = <EmptyState>Score evidence isn't available from the API for this proposal.</EmptyState>
   } else if (evaluation === null) {
-    body = <Text size="sm" c="dimmed">No score evidence was stored for this proposal.</Text>
+    body = <EmptyState>No score evidence was stored for this proposal.</EmptyState>
   } else if (!isProposalEvaluation(evaluation)) {
     const version = (evaluation as { version?: unknown }).version
     body = (
