@@ -9,6 +9,7 @@ import { MatchupBadge, ScarcityBadge } from './player/DraftSignalBadges'
 import { PlayerCard } from './player/PlayerCard'
 import { PlayerSummaryPopover } from './player/PlayerSummaryPopover'
 import { EmptyState } from './ui/EmptyState'
+import { PageHeader } from './ui/PageHeader'
 
 interface Props {
   teamIds: string[]
@@ -74,14 +75,10 @@ export function TeamComparisonPanel({ teamIds: teamIdsFromStatus, teamRosters, t
 
   return (
     <section className={`team-comparison-panel ${collapsed ? 'is-collapsed' : ''}`}>
-      <div className="diagnostics-header">
-        <h2>Team comparison</h2>
-        <div className="diagnostics-actions">
-          <Button size="xs" variant="default" onClick={handleToggle} aria-expanded={!collapsed}>
-            {collapsed ? 'Show' : 'Hide'}
-          </Button>
-        </div>
-      </div>
+      <PageHeader title="Team comparison"
+        actions={<Button size="xs" variant="default" onClick={handleToggle} aria-expanded={!collapsed}>
+          {collapsed ? 'Show' : 'Hide'}
+        </Button>} />
       {loading ? (
         !collapsed && <SkeletonTeamColumns />
       ) : teamIds.length === 0 ? (

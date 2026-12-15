@@ -16,6 +16,7 @@ import type { DraftConfig, PlayerSearchResult, TradeEvaluationResponse } from '.
 import type { TradeBuilderDraft, TradeContextControls } from '../hooks/useTradeContextControls'
 import { TradeScorePanel } from './tradeScore/TradeScorePanel'
 import { ToastLine } from './ui/ToastLine'
+import { PageHeader } from './ui/PageHeader'
 
 interface Props {
   config: DraftConfig
@@ -114,10 +115,7 @@ function TradeBuilderForm({ config, controls, initialDraft, hideWeekSelector = f
 
   return (
     <section className="trade-builder">
-      <Group justify="space-between" mb="md">
-        <h2>Evaluate a trade</h2>
-        <RosterQuickActions page="trades" week={week} />
-      </Group>
+      <PageHeader title="Evaluate a trade" actions={<RosterQuickActions page="trades" week={week} />} />
       {initialDraft && <Text size="sm">Prefilled from the trade finder: {initialDraft.teamName}.</Text>}
       {!hideWeekSelector && <WeekSelector week={week} onChange={setWeek} />}
 
