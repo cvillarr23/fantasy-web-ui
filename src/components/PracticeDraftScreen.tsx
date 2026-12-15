@@ -21,7 +21,6 @@ import { TeamPositionGrid } from './TeamPositionGrid'
 import { useDraftStream } from '../hooks/useDraftStream'
 import { PageHeader } from './ui/PageHeader'
 import { ErrorAlert } from './ui/ErrorAlert'
-import { EmptyState } from './ui/EmptyState'
 
 const ACTIVE_JOB_STORAGE_KEY = 'fantasy-web-ui.practice-sync-active'
 const PRACTICE_CONFIG_STORAGE_KEY = 'fantasy-web-ui.practice-config'
