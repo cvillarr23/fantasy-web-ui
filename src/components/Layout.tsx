@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { AppShell, Burger, Drawer, Group, Text } from '@mantine/core'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useDraftConfig } from '../hooks/useDraftConfig'
+import { ColorSchemeControl } from './ui/ColorSchemeControl'
 
 const GROUPS = [
   {
@@ -66,6 +67,12 @@ export function Layout() {
           ))}
         </section>
       ))}
+      <section>
+        <Text size="xs" tt="uppercase" c="dimmed" fw={700}>
+          Appearance
+        </Text>
+        <ColorSchemeControl />
+      </section>
     </nav>
   )
   return (

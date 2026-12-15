@@ -9,7 +9,6 @@
 
   font: 18px/145% var(--sans);
   letter-spacing: 0.18px;
-  color-scheme: dark;
   color: var(--text);
   background: var(--bg);
   font-synthesis: none;
@@ -22,7 +21,15 @@
   }
 }
 
-#social .button-icon {
+[data-mantine-color-scheme='dark'] {
+  color-scheme: dark;
+}
+
+[data-mantine-color-scheme='light'] {
+  color-scheme: light;
+}
+
+[data-mantine-color-scheme='dark'] #social .button-icon {
   filter: invert(1) brightness(2);
 }
 

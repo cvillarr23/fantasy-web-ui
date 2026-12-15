@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { palette } from '../../theme'
+import { palettes } from '../../theme'
 import { StrengthChip } from './StrengthChip'
+
+// Stories render in the dark scheme unless they pin another.
+const palette = palettes.dark
 
 const meta = { title: 'UI/StrengthChip', component: StrengthChip, args: { value: 1.3, info: true } } satisfies Meta<typeof StrengthChip>
 export default meta

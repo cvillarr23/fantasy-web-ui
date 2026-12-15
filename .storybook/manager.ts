@@ -1,5 +1,5 @@
 import { addons } from 'storybook/manager-api'
 import { storybookTheme } from './theme'
 
-// The app only ships a dark theme, so the library chrome matches it.
+// The library chrome stays dark; the toolbar's color scheme switch changes only the stories.
 addons.setConfig({ theme: storybookTheme })

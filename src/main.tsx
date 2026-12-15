@@ -14,7 +14,7 @@ import { GlobalProgress } from './components/GlobalProgress'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MantineProvider
-      forceColorScheme="dark"
+      defaultColorScheme="auto"
       theme={theme}
       cssVariablesResolver={cssVariablesResolver}
     >
