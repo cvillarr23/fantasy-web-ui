@@ -5,6 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>fantasy-web-ui</title>
+    <!-- Sets the saved or system color scheme before the app renders, so the page never flashes the other scheme. Mirrors Mantine's ColorSchemeScript (defaultColorScheme "auto"). -->
+    <script data-mantine-script>
+      try {
+        var saved = window.localStorage.getItem('mantine-color-scheme-value')
+        var scheme = saved === 'light' || saved === 'dark' || saved === 'auto' ? saved : 'auto'
+        if (scheme === 'auto') scheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.setAttribute('data-mantine-color-scheme', scheme)
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
