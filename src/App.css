@@ -3,7 +3,10 @@
 /* Pages that don't wrap their content in a Stack need the gap a Stack would give. */
 .dashboard > .page-header,
 .config-screen > .page-header,
-.practice-draft-screen > .page-header { margin-bottom: 16px; }
+.practice-draft-screen > .page-header,
+.trade-builder > .page-header,
+#approve > .page-header { margin-bottom: 16px; }
+.team-comparison-panel > .page-header { margin-bottom: 8px; }
 
 .dashboard {
   padding: 16px 24px 40px;

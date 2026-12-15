@@ -11,6 +11,7 @@ import { contextNumber } from './tradeContextFormat'
 import { TradeContextSchedule } from './TradeContextSchedule'
 import { TradeContextProvenance } from './TradeContextProvenance'
 import type { TradeContextControls } from '../hooks/useTradeContextControls'
+import { PageHeader } from './ui/PageHeader'
 
 export function TradeContextPanel({ config, controls }: { config: DraftConfig; controls: TradeContextControls }) {
   const [week] = useSelectedWeek()
@@ -23,12 +24,10 @@ export function TradeContextPanel({ config, controls }: { config: DraftConfig; c
 
   return (
     <section className="trade-builder" aria-label="League trade context">
-      <Group justify="space-between">
-        <h2>League trade context</h2>
-        <Button variant="default" size="xs" loading={query.isFetching} disabled={!query.isEnabled}
-          onClick={() => { void query.refetch() }}>Refresh context</Button>
-      </Group>
-      <Text size="sm" c="dimmed">Uses the trade builder's selected week: {validWeek(week) ?? 'select a week below'}.</Text>
+      <PageHeader title="League trade context"
+        subtitle={<>Uses the trade builder's selected week: {validWeek(week) ?? 'select a week below'}.</>}
+        actions={<Button variant="default" size="xs" loading={query.isFetching} disabled={!query.isEnabled}
+          onClick={() => { void query.refetch() }}>Refresh context</Button>} />
       <Group align="end" gap="xs">
         <NativeSelect label="Horizon" value={String(horizon)} w={200}
           data={Array.from({ length: 18 }, (_, i) => ({ value: String(i + 1), label: `${i + 1} scoring weeks` }))}
