@@ -106,7 +106,7 @@ function MobilePlayer({ line, starter, onOpenPlayer, recentNews }: LineProps) {
           player={{ id: line.player_id, name: line.name }}
           nameContent={<MobileName line={line} starter={starter} open={open} recentNews={recentNews} />}
           meta={<LiveGameLine live={line.live} team={line.pro_team} />}
-          badges={<DeficitBadge isDeficit={line.deficit_flag} />}
+          badges={line.deficit_flag && <DeficitBadge isDeficit />}
         />
       </div>
       <Points line={line} />
