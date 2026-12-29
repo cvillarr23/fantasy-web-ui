@@ -37,6 +37,7 @@ import { corePlayerIds, playerOpener } from './player/corePlayerIds'
 import { LiveBadge, NewsBadge } from './player/LiveBadge'
 import { LiveGameLine } from './player/LiveGameLine'
 import { liveState } from './player/liveGameState'
+import { DeficitBadge } from './player/DeficitBadge'
 import { PlayerCard } from './player/PlayerCard'
 import { PlayerNameButton } from './player/PlayerNameButton'
 import { PlayerSummaryPopover } from './player/PlayerSummaryPopover'
@@ -376,11 +377,7 @@ function StarterSlot({
       ) : (
         <span className="lineup-slot-empty-text">Empty · drag a player here</span>
       )}
-      {line?.deficit_flag && (
-        <Tooltip label="This position is a structural deficit on your roster">
-          <Badge color="yellow" size="xs">thin</Badge>
-        </Tooltip>
-      )}
+      <DeficitBadge isDeficit={Boolean(line?.deficit_flag)} />
       {issues.length > 0 && <div className="lineup-slot-issues"><IssueLines issues={issues} /></div>}
       {line && hint && (
         <div className="lineup-hint-row" data-flags="suggested">

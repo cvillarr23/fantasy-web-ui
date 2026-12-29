@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, TextInput } from '@mantine/core'
+import { InjuryBadge } from './player/InjuryBadge'
 import { PlayerCard } from './player/PlayerCard'
 import type { PlayerSearchResult } from '../api/types'
 
@@ -18,7 +19,7 @@ function PlayerStats({ player }: { player: PlayerSearchResult }) {
     <span className="player-picker-stats">
       {player.vorp_score !== null && <span className="candidate-score">VORP {player.vorp_score.toFixed(1)}</span>}
       {player.projected_points !== null && <span className="candidate-score">Proj {player.projected_points.toFixed(1)}</span>}
-      {player.injury_status && <span className="injury-tag">{player.injury_status}</span>}
+      <InjuryBadge status={player.injury_status} />
     </span>
   )
 }

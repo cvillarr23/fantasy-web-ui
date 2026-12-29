@@ -5,6 +5,7 @@ import { usePlayerDetailsCache } from '../hooks/usePlayerDetailsCache'
 import { useTeamNames } from '../hooks/useTeamNames'
 import { useOpenScoringGuide } from '../hooks/useOpenScoringGuide'
 import { AutodraftBadge } from './player/AutodraftBadge'
+import { pickDisplayName } from './player/pickDisplayName'
 import { PlayerCard } from './player/PlayerCard'
 import { PlayerSummaryPopover } from './player/PlayerSummaryPopover'
 import { EmptyState } from './ui/EmptyState'
@@ -47,10 +48,7 @@ export function PickFeed({ picks, myTeamId, status, loading = false }: Props) {
       <ol reversed>
         {list.map((pick) => {
           const details = pick.player_id ? playerDetailsById[pick.player_id] : undefined
-          // A pick with no internal id is normal, not an error. Show the ESPN id rather than
-          // a bare "Unknown player" so the pick is still identifiable against the draft board.
-          const displayName =
-            details?.name ?? pick.name ?? (pick.espn_player_id ? `ESPN player ${pick.espn_player_id}` : 'Unknown player')
+          const displayName = pickDisplayName(details?.name, pick)
           const displayPosition = details?.position ?? pick.position
           const proTeam = details?.team
           const draftingTeam = pick.team_id === myTeamId ? 'Your team' : (teamNames[pick.team_id] ?? `Team ${pick.team_id}`)

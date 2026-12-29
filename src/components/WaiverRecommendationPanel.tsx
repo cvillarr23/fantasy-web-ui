@@ -1,6 +1,7 @@
 import { Badge, Group, Skeleton, Text } from '@mantine/core'
 import { MoveSidesSkeleton, SkeletonRegion } from './skeletons'
 import { InjuryBadge } from './player/InjuryBadge'
+import { PlayerCard } from './player/PlayerCard'
 import { PlayerNameButton } from './player/PlayerNameButton'
 import { EmptyState } from './ui/EmptyState'
 import { InfoTip } from './ui/InfoTip'
@@ -42,6 +43,18 @@ function RecommendationCardsSkeleton() {
         ))}
       </ul>
     </SkeletonRegion>
+  )
+}
+
+function IrPlayer({ move, onOpenPlayer }: { move: WaiverIrMove; onOpenPlayer?: (playerId: string) => void }) {
+  const id = move.player.core_player_id
+  return (
+    <PlayerCard
+      variant="stacked"
+      player={{ id: String(id ?? move.player.name), name: move.player.name, position: move.position, team: move.player.pro_team }}
+      nameContent={<PlayerNameButton name={move.player.name} onOpen={id != null && onOpenPlayer ? () => onOpenPlayer(String(id)) : undefined} />}
+      badges={<InjuryBadge status={move.player.injury_status} />}
+    />
   )
 }
 
@@ -96,15 +109,7 @@ export function WaiverRecommendationPanel({
             {irMoves.map((move) => (
               <li className="waiver-ir-row" key={move.player.espn_id ?? move.player.name}>
                 <Badge color="yellow" variant="light">Move to IR</Badge>
-                <span className="waiver-pos">{move.position}</span>
-                <Text fw={700} component="span">
-                  <PlayerNameButton
-                    name={move.player.name}
-                    onOpen={move.player.core_player_id != null && onOpenPlayer ? () => onOpenPlayer(String(move.player.core_player_id)) : undefined}
-                  />
-                </Text>
-                <Text size="sm" component="span">{move.player.pro_team}</Text>
-                <InjuryBadge status={move.player.injury_status} />
+                <IrPlayer move={move} onOpenPlayer={onOpenPlayer} />
                 <span className="waiver-ir-action">
                   <WaiverIrMoveButton player={move.player} config={config} week={week} />
                 </span>

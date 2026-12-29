@@ -8,12 +8,13 @@ import { InjuryBadge } from './InjuryBadge'
 import { LiveBadge, NewsBadge } from './LiveBadge'
 import { LiveGameLine } from './LiveGameLine'
 import { PlayerCard } from './PlayerCard'
+import { PlayerNameButton } from './PlayerNameButton'
 
 const meta = {
   title: 'Player/PlayerCard',
   component: PlayerCard,
   args: { player: samplePlayer, variant: 'row' },
-  argTypes: { variant: { control: 'inline-radio', options: ['row', 'tableRow', 'card', 'listItem'] } },
+  argTypes: { variant: { control: 'inline-radio', options: ['row', 'tableRow', 'card', 'listItem', 'stacked'] } },
 } satisfies Meta<typeof PlayerCard>
 
 export default meta
@@ -52,6 +53,28 @@ export const TableRow: Story = {
     columns: [<ScoreValue key="a" value={18.4} />, <ScoreValue key="p" value={21.2} projected />],
   },
   decorators: [(Story) => <Table><Table.Tbody><Story /></Table.Tbody></Table>],
+}
+
+/** Name over position and team, with badges beside them. */
+export const Stacked: Story = {
+  args: { variant: 'stacked', badges: <InjuryBadge status="QUESTIONABLE" /> },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Q')).toBeVisible()
+  },
+}
+
+/** A caller can put a chip before the name, make the name a button and replace the details. */
+export const StackedWithNameButton: Story = {
+  args: {
+    variant: 'stacked',
+    player: { id: '9009', name: 'Sample Back' },
+    before: <span className="waiver-pos">RB4</span>,
+    nameContent: <PlayerNameButton name="Sample Back" onOpen={() => {}} />,
+    meta: 'ATL',
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Sample Back' })).toBeVisible()
+  },
 }
 
 /** Missing position, team and headshot: the meta line is left out instead of showing blanks. */

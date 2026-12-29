@@ -3,6 +3,7 @@ import type { TradeContextPlayer, TradeContextTeam } from '../api/types'
 
 import { contextNumber } from './tradeContextFormat'
 import { ByeBadge } from './player/ByeBadge'
+import { InjuryBadge, injuryBadge } from './player/InjuryBadge'
 import { EspnCells, EspnHeaders } from './player/EspnColumns'
 import { useEspnSort } from './player/useEspnSort'
 import { vorpCell, vorpSummary } from './player/vorpSummary'
@@ -36,7 +37,7 @@ export function TradeContextRoster({ team, week }: { team: TradeContextTeam; wee
                   <ByeBadge byeWeek={player.nfl_bye_week} week={week} />
                 </Table.Td>
                 <Table.Td>{player.slot ?? 'Unknown'} / {player.eligible_slots.join(', ') || 'Unknown'}</Table.Td>
-                <Table.Td>{player.injury_status ?? 'Not reported'}</Table.Td>
+                <Table.Td>{_injuryCell(player.injury_status)}</Table.Td>
                 <Table.Td>{vorpCell(vorpSummary(player, week))}</Table.Td>
                 <Table.Td>{_projectedCell(player, week)}</Table.Td>
                 <EspnCells position={player.position} espn={player.espn} />
@@ -47,6 +48,12 @@ export function TradeContextRoster({ team, week }: { team: TradeContextTeam; wee
       )}
     </section>
   )
+}
+
+/** A badge for an injury; a healthy or missing status stays in words so the cell is never empty. */
+function _injuryCell(status: string | null) {
+  if (injuryBadge(status)) return <InjuryBadge status={status} />
+  return status ?? 'Not reported'
 }
 
 /** Core writes no projection for a player's bye week, so say so instead of "Unknown". */
