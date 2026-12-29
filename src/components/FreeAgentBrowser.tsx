@@ -9,6 +9,7 @@ import type { DraftConfig, FreeAgentEntry, FreeAgentSort } from '../api/types'
 import { EspnCells, EspnHeaders } from './player/EspnColumns'
 import { ESPN_COLUMN_COUNT, useEspnSort } from './player/useEspnSort'
 import { InjuryBadge } from './player/InjuryBadge'
+import { PlayerCard } from './player/PlayerCard'
 import { PlayerNameButton } from './player/PlayerNameButton'
 import { formatPosRank, type EspnSortKey } from './player/espnMarket'
 import { TableRowsSkeleton } from './skeletons'
@@ -99,8 +100,13 @@ export function FreeAgentBrowser({ config, week, openRosterSlots, onOpenPlayer }
       </Button>
     </Group>
   )
-  const name = (player: FreeAgentEntry) => (
-    <PlayerNameButton name={player.name} onOpen={onOpenPlayer ? () => onOpenPlayer(player.player_id) : undefined} />
+  const identity = (player: FreeAgentEntry) => (
+    <PlayerCard
+      variant="stacked"
+      player={{ id: player.player_id, name: player.name, position: player.position, team: player.pro_team }}
+      nameContent={<PlayerNameButton name={player.name} onOpen={onOpenPlayer ? () => onOpenPlayer(player.player_id) : undefined} />}
+      badges={<InjuryBadge status={player.injury_status} />}
+    />
   )
   return (
     <Stack gap="sm">
@@ -158,13 +164,7 @@ export function FreeAgentBrowser({ config, week, openRosterSlots, onOpenPlayer }
             <ul className="free-agent-cards" aria-label="Free agents" aria-busy={query.isPlaceholderData || query.isLoading || undefined}>
               {query.isLoading ? <li className="free-agent-card">Loading free agents…</li> : espnSort.sorted?.map((player) => (
                 <li className="free-agent-card" key={player.espn_id}>
-                  <Group justify="space-between" gap="xs">
-                    <Text fw={700} size="sm" component="span">{name(player)}</Text>
-                    <Group gap={6}>
-                      <Text size="xs">{player.position} · {player.pro_team}</Text>
-                      <InjuryBadge status={player.injury_status} />
-                    </Group>
-                  </Group>
+                  {identity(player)}
                   <dl className="free-agent-card-stats">
                     <div><dt>Projected</dt><dd className="waiver-projected">{formatNumber(player.projected_points)}</dd></div>
                     <div><dt>VORP</dt><dd>{formatNumber(player.vorp_score)}</dd></div>
@@ -207,11 +207,7 @@ export function FreeAgentBrowser({ config, week, openRosterSlots, onOpenPlayer }
                   espnSort.sorted?.map((player) => (
                     <Table.Tr key={player.espn_id}>
                       <Table.Td>
-                        <Text fw={700} size="sm" component="div">{name(player)}</Text>
-                        <Group gap={6}>
-                          <Text size="xs">{player.position} · {player.pro_team}</Text>
-                          <InjuryBadge status={player.injury_status} />
-                        </Group>
+                        {identity(player)}
                       </Table.Td>
                       <Table.Td>{formatNumber(player.projected_points)}</Table.Td>
                       <Table.Td>{formatNumber(player.vorp_score)}</Table.Td>

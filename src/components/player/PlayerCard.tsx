@@ -17,7 +17,7 @@ export interface PlayerCardData {
   live?: LiveBlock | null
 }
 
-type PlayerCardVariant = 'row' | 'tableRow' | 'card' | 'listItem'
+type PlayerCardVariant = 'row' | 'tableRow' | 'card' | 'listItem' | 'stacked'
 
 interface Props {
   player: PlayerCardData
@@ -31,7 +31,7 @@ interface Props {
   columns?: ReactNode[]
   /** listItem: the button's click. tableRow: a click anywhere on the row. */
   onClick?: (event: MouseEvent) => void
-  /** card and tableRow: replaces the plain name, such as with a button. */
+  /** card, tableRow and stacked: replaces the plain name, such as with a button. */
   nameContent?: ReactNode
   disabled?: boolean
   ariaLabel?: string
@@ -68,6 +68,17 @@ function badgeGroup(badges: ReactNode): ReactNode {
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginLeft: 6 }}>{badges}</span>
 }
 
+/** The name over its details, for a player inside a caller's own layout. */
+function stackedBlock(name: ReactNode, details: ReactNode, { before, badges, className }: Pick<Props, 'before' | 'badges' | 'className'>, espnLine: ReactNode) {
+  return (
+    <div className={`player-card-stack ${className ?? ''}`}>
+      <div className="player-card-stack-name">{before}{name}</div>
+      <div className="player-card-stack-meta">{details}{badgeGroup(badges)}</div>
+      {espnLine}
+    </div>
+  )
+}
+
 export function PlayerCard({
   player,
   variant,
@@ -91,6 +102,10 @@ export function PlayerCard({
   const espnLine = <EspnMarketLine position={player.position} espn={player.espn} />
   const isLive = liveState(player.live) === 'live'
   const avatar = player.headshotUrl ? <PlayerAvatar name={player.name} headshotUrl={player.headshotUrl} live={isLive} /> : null
+
+  if (variant === 'stacked') {
+    return stackedBlock(nameContent ?? player.name, metaContent, { before, badges, className }, espnLine)
+  }
 
   if (variant === 'tableRow') {
     return (

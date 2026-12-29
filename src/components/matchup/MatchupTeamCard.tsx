@@ -80,22 +80,34 @@ function PlayerRow({ line, starter, onOpenPlayer, recentNews }: LineProps) {
   )
 }
 
+/** The name button with the flags beside it on a phone card, in one span so a flag follows the
+ * last word of a wrapped name. */
+function MobileName({ line, starter, open, recentNews }: Pick<LineProps, 'line' | 'starter' | 'recentNews'> & { open: (() => void) | undefined }) {
+  return (
+    <span>
+      <PlayerNameButton name={line.name} onOpen={open} />
+      <LiveBadge live={line.live} />
+      <NewsBadge hasRecentNews={hasNews(line, recentNews)} />
+      {starter && isZeroProjection(line.projected_points) && (
+        <span className="matchup-zero-flag" role="img" aria-label="Projected 0.0">!</span>
+      )}
+    </span>
+  )
+}
+
 function MobilePlayer({ line, starter, onOpenPlayer, recentNews }: LineProps) {
   const open = playerOpener(line, onOpenPlayer)
   return (
     <div className={`matchup-mobile-player${open ? ' player-openable' : ''}`} onClick={openFromSurface(open)} data-espn-id={line.espn_id ?? undefined}>
       <div>
         <Text size="xs" c="dimmed">{slotLabel(line.slot, line.position)}</Text>
-        <Text fw={600}>
-          <PlayerNameButton name={line.name} onOpen={open} />
-          <LiveBadge live={line.live} />
-          <NewsBadge hasRecentNews={hasNews(line, recentNews)} />
-          {starter && isZeroProjection(line.projected_points) && (
-            <span className="matchup-zero-flag" role="img" aria-label="Projected 0.0">!</span>
-          )}
-        </Text>
-        <DeficitBadge isDeficit={line.deficit_flag} />
-        <LiveGameLine live={line.live} team={line.pro_team} />
+        <PlayerCard
+          variant="stacked"
+          player={{ id: line.player_id, name: line.name }}
+          nameContent={<MobileName line={line} starter={starter} open={open} recentNews={recentNews} />}
+          meta={<LiveGameLine live={line.live} team={line.pro_team} />}
+          badges={line.deficit_flag && <DeficitBadge isDeficit />}
+        />
       </div>
       <Points line={line} />
     </div>

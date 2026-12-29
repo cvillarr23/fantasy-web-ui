@@ -6,6 +6,7 @@ import { usePlayerDetailsCache } from '../hooks/usePlayerDetailsCache'
 import { useTeamNames } from '../hooks/useTeamNames'
 import { useOpenScoringGuide } from '../hooks/useOpenScoringGuide'
 import { MatchupBadge, ScarcityBadge } from './player/DraftSignalBadges'
+import { pickDisplayName } from './player/pickDisplayName'
 import { PlayerCard } from './player/PlayerCard'
 import { PlayerSummaryPopover } from './player/PlayerSummaryPopover'
 import { EmptyState } from './ui/EmptyState'
@@ -195,8 +196,7 @@ function TeamColumn({
         <ol className="team-roster-list">
           {roster.map((pick) => {
             const details = pick.player_id ? playerDetailsById[pick.player_id] : undefined
-            const displayName =
-              details?.name ?? pick.name ?? (pick.espn_player_id ? `ESPN player ${pick.espn_player_id}` : 'Unknown player')
+            const displayName = pickDisplayName(details?.name, pick)
             const displayPosition = details?.position ?? pick.position
             const isScarce = pick.scarcity_multiplier != null && pick.scarcity_multiplier > SCARCITY_BADGE_THRESHOLD
             const hasMatchupBadge = pick.matchup_coefficient != null && Math.abs(pick.matchup_coefficient - 1) > MATCHUP_BADGE_DELTA

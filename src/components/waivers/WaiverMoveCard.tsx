@@ -5,6 +5,7 @@ import type { DraftConfig, WaiverPlayerSummary, WaiverRecommendation } from '../
 import { ByeBadge } from '../player/ByeBadge'
 import { EspnMarketLine } from '../player/EspnMarketLine'
 import { InjuryBadge } from '../player/InjuryBadge'
+import { PlayerCard } from '../player/PlayerCard'
 import { PlayerNameButton } from '../player/PlayerNameButton'
 import { formatPosRank } from '../player/espnMarket'
 import { signedScore } from '../tradeScore/tradeScoreFormat'
@@ -55,20 +56,26 @@ function PlayerSide({ kind, player, week, onOpenPlayer }: {
       <h3>{SIDE_LABELS[kind]}</h3>
       {player ? (
         <>
-          <Group gap={6} wrap="wrap">
-            <span
-              className="waiver-pos"
-              title={consensusRank ? 'Rank by the ESPN+Sleeper consensus projection at his position this week' : undefined}
-            >
-              {consensusRank ?? player.position ?? '—'}
-            </span>
-            <Text fw={700} component="span">
-              <PlayerNameButton name={player.name} onOpen={id && onOpenPlayer ? () => onOpenPlayer(id) : undefined} />
-            </Text>
-            <InjuryBadge status={player.injury_status} />
-            <ByeBadge byeWeek={player.bye_week} week={week} />
-          </Group>
-          <Text size="sm">{player.pro_team}</Text>
+          <PlayerCard
+            variant="stacked"
+            player={{ id: id ?? player.name, name: player.name }}
+            before={
+              <span
+                className="waiver-pos"
+                title={consensusRank ? 'Rank by the ESPN+Sleeper consensus projection at his position this week' : undefined}
+              >
+                {consensusRank ?? player.position ?? '—'}
+              </span>
+            }
+            nameContent={<PlayerNameButton name={player.name} onOpen={id && onOpenPlayer ? () => onOpenPlayer(id) : undefined} />}
+            meta={player.pro_team}
+            badges={
+              <>
+                <InjuryBadge status={player.injury_status} />
+                <ByeBadge byeWeek={player.bye_week} week={week} />
+              </>
+            }
+          />
           <dl className="waiver-player-stats">
             <div><dt>Projected wk {week}</dt><dd className="waiver-projected">{formatNumber(player.projected_points)}</dd></div>
             <div><dt>VORP / wk</dt><dd>{signedScore(player.net_vorp)}</dd></div>
