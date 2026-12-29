@@ -24,7 +24,7 @@ export function TradePage() {
   const { config, loading: configLoading } = useDraftConfig()
   const tradeContextControls = useTradeContextControls(config)
   const [params] = useSearchParams()
-  const [week, setWeek] = useSelectedWeek()
+  const [week, setWeek, { isOverride, reset }] = useSelectedWeek()
   const selectedWeek = validWeek(week)
   const context = useTradeContext(config, week, tradeContextControls.horizon)
   const offers = useOutgoingTradeOffers(config)
@@ -51,7 +51,7 @@ export function TradePage() {
     <div className="dashboard trades-page">
       <Stack gap="xl">
         <PageHeader title="Trades" level={1} subtitle={`Week ${selectedWeek ?? '—'} · scored over the next ${tradeContextControls.horizon} weeks`}
-          actions={<Group gap="sm"><Button component={Link} to="/trades/sent" variant="default">Sent trades</Button><WeekSelector week={week} onChange={setWeek} /></Group>} />
+          actions={<Group gap="sm"><Button component={Link} to="/trades/sent" variant="default">Sent trades</Button><WeekSelector week={week} onChange={setWeek} isOverride={isOverride} onReset={reset} /></Group>} />
         <Group gap="sm" aria-label="Trade summary">
           <Badge component="a" href="#approve" size="lg" variant="light">{offers.isError ? 'Approval count unavailable' : `${offers.data?.length ?? '…'} proposals awaiting your approval`}</Badge>
           <Badge component="a" href="#finder" size="lg" color="teal" variant="light">{proposableCount === undefined ? '… proposable trades found' : proposableCount === 'not_run' ? 'Trade candidates not computed yet' : proposableCount === null ? 'Proposable count unavailable' : `${proposableCount} proposable trades found`}</Badge>

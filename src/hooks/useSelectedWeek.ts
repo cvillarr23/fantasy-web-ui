@@ -10,8 +10,13 @@ export function weekSearch(params: URLSearchParams): string {
   const week = validWeek(params.get('week'))
   return week === null ? '' : `?week=${week}`
 }
+interface WeekOverride {
+  isOverride: boolean
+  reset: () => void
+}
+
 /** URL is the explicit selection; absence means follow the live league week. */
-export function useSelectedWeek(): [number | string, (week: number | string) => void] {
+export function useSelectedWeek(): [number | string, (week: number | string) => void, WeekOverride] {
   const [params, setParams] = useSearchParams()
   const current = useCurrentWeek()
   const selected = validWeek(params.get('week'))
@@ -25,6 +30,16 @@ export function useSelectedWeek(): [number | string, (week: number | string) => 
         else next.set('week', String(week))
         return next
       })
+    },
+    {
+      isOverride: params.has('week'),
+      reset: () => {
+        setParams((previous) => {
+          const next = new URLSearchParams(previous)
+          next.delete('week')
+          return next
+        })
+      },
     },
   ]
 }

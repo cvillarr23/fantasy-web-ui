@@ -18,7 +18,9 @@ vi.mock('../hooks/useDraftConfig', () => ({
   useDraftConfig: () => ({ config: { league_id: '123', team_id: '8', season: 2026 } }),
 }))
 const selectedWeek = vi.hoisted(() => ({ value: 5 }))
-vi.mock('../hooks/useSelectedWeek', () => ({ useSelectedWeek: () => [selectedWeek.value, vi.fn()] }))
+vi.mock('../hooks/useSelectedWeek', () => ({
+  useSelectedWeek: () => [selectedWeek.value, vi.fn(), { isOverride: false, reset: vi.fn() }],
+}))
 vi.mock('@mantine/charts', () => ({ LineChart: () => null }))
 const incoming = {
   espn_id: '1',

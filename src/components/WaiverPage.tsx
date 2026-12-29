@@ -35,7 +35,7 @@ export function WaiverPage() {
   const { config, loading: configLoading } = useDraftConfig()
   const isConfigured = Boolean(config.league_id && config.team_id)
 
-  const [week, setWeek] = useSelectedWeek()
+  const [week, setWeek, { isOverride, reset }] = useSelectedWeek()
   const [openPlayerId, setOpenPlayerId] = useState<string | null>(null)
   const openGame = useOpenGame()
   const openScoringGuide = useOpenScoringGuide()
@@ -102,7 +102,7 @@ export function WaiverPage() {
         subtitle={subtitle}
         actions={
           <Group gap="sm" align="flex-end">
-            <WeekSelector week={week} onChange={setWeek} />
+            <WeekSelector week={week} onChange={setWeek} isOverride={isOverride} onReset={reset} />
             <RosterQuickActions page="waivers" week={week} />
           </Group>
         }

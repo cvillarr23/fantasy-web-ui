@@ -93,7 +93,7 @@ function OurGameday() {
   const { config, loading: configLoading } = useDraftConfig()
   const isConfigured = Boolean(config.league_id && config.team_id)
 
-  const [week, setWeek] = useSelectedWeek()
+  const [week, setWeek, { isOverride, reset }] = useSelectedWeek()
   const currentWeek = useCurrentWeek()
   const { search } = useLocation()
   const openGame = useOpenGame()
@@ -231,7 +231,7 @@ function OurGameday() {
 
   return (
     <div className="dashboard gameday">
-      <PageHeader title="Gameday" level={1} subtitle={subtitle} actions={<WeekSelector week={week} onChange={setWeek} />} />
+      <PageHeader title="Gameday" level={1} subtitle={subtitle} actions={<WeekSelector week={week} onChange={setWeek} isOverride={isOverride} onReset={reset} />} />
       <div className="gameday-pills">
         <LineupSummaryPills
           problems={lineupStatus?.problems}

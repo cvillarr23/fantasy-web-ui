@@ -1,13 +1,13 @@
 import { ActionIcon, Button, Group, NativeSelect } from '@mantine/core'
-import { useSearchParams } from 'react-router-dom'
 interface Props {
   week: number | string
   onChange: (week: number) => void
+  isOverride: boolean
+  onReset: () => void
   min?: number
   max?: number
 }
-export function WeekSelector({ week, onChange, min = 1, max = 18 }: Props) {
-  const [params, setParams] = useSearchParams()
+export function WeekSelector({ week, onChange, isOverride, onReset, min = 1, max = 18 }: Props) {
   const current = Number(week)
   const valid = Number.isInteger(current) && current >= min && current <= max
   return (
@@ -43,18 +43,8 @@ export function WeekSelector({ week, onChange, min = 1, max = 18 }: Props) {
       >
         ›
       </ActionIcon>
-      {params.has('week') && (
-        <Button
-          variant="subtle"
-          size="xs"
-          onClick={() =>
-            setParams((p) => {
-              const next = new URLSearchParams(p)
-              next.delete('week')
-              return next
-            })
-          }
-        >
+      {isOverride && (
+        <Button variant="subtle" size="xs" onClick={onReset}>
           Current week
         </Button>
       )}

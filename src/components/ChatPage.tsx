@@ -20,7 +20,7 @@ export function ChatPage() {
 
   const [params, setParams] = useSearchParams()
   const sessionId = params.get('session') ?? undefined
-  const [week, setWeek] = useSelectedWeek()
+  const [week, setWeek, { isOverride, reset }] = useSelectedWeek()
   const weekValue = Number(week)
   const validWeek = Number.isFinite(weekValue) && weekValue > 0
 
@@ -121,7 +121,7 @@ export function ChatPage() {
     <div className="dashboard">
       <Stack gap="md" maw={720}>
         <Group justify="space-between" align="center">
-          <WeekSelector week={week} onChange={setWeek} />
+          <WeekSelector week={week} onChange={setWeek} isOverride={isOverride} onReset={reset} />
           {(sessionId || turns.length > 0) && (
             <Group gap="xs">
               {sessionId && (

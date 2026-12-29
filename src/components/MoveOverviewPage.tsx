@@ -54,7 +54,7 @@ function SideCards({ title, side, players, lines, week, empty }: {
 export function MoveOverviewPage() {
   const { config } = useDraftConfig()
   const [params, setParams] = useSearchParams()
-  const [week, setWeek] = useSelectedWeek()
+  const [week, setWeek, { isOverride, reset }] = useSelectedWeek()
   const kind = params.get('kind') === 'trade' ? 'trade' : 'waiver'
   const incoming = params.getAll('add')
   const outgoing = params.getAll('drop')
@@ -291,7 +291,7 @@ export function MoveOverviewPage() {
           )}
         </Group>
         <Group gap="lg" align="center" className="move-review-controls">
-          <WeekSelector week={week} onChange={setWeek} />
+          <WeekSelector week={week} onChange={setWeek} isOverride={isOverride} onReset={reset} />
           <Switch
             label="Show rest of season"
             checked={rest}
