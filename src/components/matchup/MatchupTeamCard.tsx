@@ -80,17 +80,18 @@ function PlayerRow({ line, starter, onOpenPlayer, recentNews }: LineProps) {
   )
 }
 
-/** The name button with the flags that sit beside it on a phone card. */
+/** The name button with the flags beside it on a phone card, in one span so a flag follows the
+ * last word of a wrapped name. */
 function MobileName({ line, starter, open, recentNews }: Pick<LineProps, 'line' | 'starter' | 'recentNews'> & { open: (() => void) | undefined }) {
   return (
-    <>
+    <span>
       <PlayerNameButton name={line.name} onOpen={open} />
       <LiveBadge live={line.live} />
       <NewsBadge hasRecentNews={hasNews(line, recentNews)} />
       {starter && isZeroProjection(line.projected_points) && (
         <span className="matchup-zero-flag" role="img" aria-label="Projected 0.0">!</span>
       )}
-    </>
+    </span>
   )
 }
 
