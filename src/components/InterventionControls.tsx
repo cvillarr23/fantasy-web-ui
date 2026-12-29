@@ -3,6 +3,7 @@ import { Button, Switch, Tooltip } from '@mantine/core'
 import { isPickTooLateError, pauseDraft, resumeDraft, setAutoPublishEnabled, triggerDraftPick } from '../api/client'
 import { PlayerPicker } from './PlayerPicker'
 import { useToast } from '../hooks/useToast'
+import { usePlayerSearch } from '../hooks/usePlayerSearch'
 import type { DraftConfig, PlayerSearchResult } from '../api/types'
 import { ToastLine } from './ui/ToastLine'
 
@@ -44,6 +45,7 @@ export function InterventionControls({
   const [autoPublishBusy, setAutoPublishBusy] = useState(false)
   const { toast, showToast } = useToast()
   const [manualPlayer, setManualPlayer] = useState<PlayerSearchResult | null>(null)
+  const playerSearch = usePlayerSearch()
   // Selecting a player before it's actually our turn used to just disable the submit button
   // with no way to act on the choice - the operator had to keep watching the clock and
   // resubmit the instant it turned. queued means "publish this automatically the moment
@@ -211,6 +213,10 @@ export function InterventionControls({
           this and clicks it for you. Only use this if you actually want it locked in now.
         </p>
         <PlayerPicker
+          query={playerSearch.query}
+          onQueryChange={playerSearch.setQuery}
+          results={playerSearch.results}
+          isSearching={playerSearch.isSearching}
           selected={manualPlayer}
           onSelect={(player) => {
             setManualPlayer(player)

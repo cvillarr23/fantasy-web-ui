@@ -23,11 +23,13 @@ interface Props {
   config: DraftConfig
   week: number | string
   onWeekChange: (week: number | string) => void
+  isOverride: boolean
+  onReset: () => void
   /** Fantasy team name to ESPN team id, so a rostered player links to that team's matchup. */
   teamIds: Map<string, string>
 }
 
-export function PlayerLeaders({ config, week, onWeekChange, teamIds }: Props) {
+export function PlayerLeaders({ config, week, onWeekChange, isOverride, onReset, teamIds }: Props) {
   const weekValue = Number(week)
   const [search, setSearch] = useState('')
   const [q] = useDebouncedValue(search, 300)
@@ -48,7 +50,7 @@ export function PlayerLeaders({ config, week, onWeekChange, teamIds }: Props) {
   return (
     <section aria-label="Player leaders" className="league-leaders">
       <Group align="end" mb="md" gap="md">
-        <WeekSelector week={week} onChange={onWeekChange} />
+        <WeekSelector week={week} onChange={onWeekChange} isOverride={isOverride} onReset={onReset} />
         <TextInput label="Player" placeholder="Search by name" value={search} onChange={(e) => filter(setSearch)(e.currentTarget.value)} />
         <Select label="Position" value={position} onChange={(v) => filter(setPosition)(v ?? '')}
           data={[{ value: '', label: 'All' }, 'QB', 'RB', 'WR', 'TE', 'K', 'D/ST']} allowDeselect={false} />

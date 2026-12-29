@@ -33,7 +33,7 @@ function sideIds(side: MatchupTeamSide | undefined): string[] {
 export function GamedayTeamView({ teamId }: { teamId: string }) {
   const { config, loading: configLoading } = useDraftConfig()
   const isConfigured = Boolean(config.league_id && config.team_id)
-  const [week, setWeek] = useSelectedWeek()
+  const [week, setWeek, { isOverride, reset }] = useSelectedWeek()
   const weekValue = Number(week)
   const validWeek = Number.isFinite(weekValue) && weekValue > 0
   const openGame = useOpenGame()
@@ -71,7 +71,7 @@ export function GamedayTeamView({ teamId }: { teamId: string }) {
 
   return (
     <div className="dashboard gameday">
-      <PageHeader title="Gameday" level={1} subtitle={subtitle} actions={<WeekSelector week={week} onChange={setWeek} />} />
+      <PageHeader title="Gameday" level={1} subtitle={subtitle} actions={<WeekSelector week={week} onChange={setWeek} isOverride={isOverride} onReset={reset} />} />
       <div className="gameday-team-note" role="note">
         <Text size="sm">
           Viewing the matchup for {teamName ?? 'another team'}. It's read-only: nothing here changes a lineup.

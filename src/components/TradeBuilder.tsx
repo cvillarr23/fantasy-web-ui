@@ -11,6 +11,7 @@ import { PlayerCard } from './player/PlayerCard'
 import { tradeHeadsUp } from './player/espnMarket'
 import { PlayerPicker } from './PlayerPicker'
 import { useToast } from '../hooks/useToast'
+import { usePlayerSearch } from '../hooks/usePlayerSearch'
 import { OperationProgress } from './skeletons'
 import type { DraftConfig, PlayerSearchResult, TradeEvaluationResponse } from '../api/types'
 import type { TradeBuilderDraft, TradeContextControls } from '../hooks/useTradeContextControls'
@@ -34,6 +35,7 @@ interface Side {
 
 function TradeSideColumn({ side }: { side: Side }) {
   const [picking, setPicking] = useState<PlayerSearchResult | null>(null)
+  const playerSearch = usePlayerSearch()
   const alreadyAdded = picking !== null && side.players.some((p) => p.player_id === picking.player_id)
 
   function addPicked() {
@@ -46,7 +48,15 @@ function TradeSideColumn({ side }: { side: Side }) {
     <div className="trade-side-column">
       <Text size="sm" fw={500}>{side.label}</Text>
       <div className="trade-side-add-row">
-        <PlayerPicker selected={picking} onSelect={setPicking} onClear={() => setPicking(null)} />
+        <PlayerPicker
+          query={playerSearch.query}
+          onQueryChange={playerSearch.setQuery}
+          results={playerSearch.results}
+          isSearching={playerSearch.isSearching}
+          selected={picking}
+          onSelect={setPicking}
+          onClear={() => setPicking(null)}
+        />
         <Button size="xs" onClick={addPicked} disabled={!picking || alreadyAdded}>Add</Button>
       </div>
       {side.players.length > 0 && (
@@ -73,7 +83,7 @@ function TradeBuilderForm({ config, controls, initialDraft, hideWeekSelector = f
   const [outgoing, setOutgoing] = useState<PlayerSearchResult[]>(initialDraft?.outgoing ?? [])
   // number | string, same reasoning as LineupPage's week field - NumberInput passes
   // intermediate values that aren't a valid week yet.
-  const [week, setWeek] = useSelectedWeek()
+  const [week, setWeek, { isOverride, reset }] = useSelectedWeek()
   const initialWeek = useRef(initialDraft?.week)
   useEffect(() => {
     if (initialWeek.current != null) {
@@ -117,7 +127,7 @@ function TradeBuilderForm({ config, controls, initialDraft, hideWeekSelector = f
     <section className="trade-builder">
       <PageHeader title="Evaluate a trade" actions={<RosterQuickActions page="trades" week={week} />} />
       {initialDraft && <Text size="sm">Prefilled from the trade finder: {initialDraft.teamName}.</Text>}
-      {!hideWeekSelector && <WeekSelector week={week} onChange={setWeek} />}
+      {!hideWeekSelector && <WeekSelector week={week} onChange={setWeek} isOverride={isOverride} onReset={reset} />}
 
       {headsUp && (
         <Alert color="orange" title="Heads up" mb="sm">{headsUp.message}</Alert>

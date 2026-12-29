@@ -50,7 +50,7 @@ export function ScoreboardPage() {
   const { config, loading: configLoading } = useDraftConfig()
   const isConfigured = Boolean(config.league_id && config.team_id)
 
-  const [week, setWeek] = useSelectedWeek()
+  const [week, setWeek, { isOverride, reset }] = useSelectedWeek()
   const currentWeek = useCurrentWeek()
   const weekValue = Number(week)
   const validWeek = Number.isFinite(weekValue) && weekValue > 0
@@ -98,7 +98,7 @@ export function ScoreboardPage() {
         </Group>
       )}
       <Group justify="space-between" align="center" mb="md">
-        <WeekSelector week={week} onChange={setWeek} />
+        <WeekSelector week={week} onChange={setWeek} isOverride={isOverride} onReset={reset} />
       </Group>
       {error && (
         <ErrorAlert mb="md" onRetry={() => void query.refetch()}>

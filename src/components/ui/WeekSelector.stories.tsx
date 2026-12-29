@@ -5,7 +5,7 @@ import { WeekSelector } from './WeekSelector'
 const meta = {
   title: 'UI/WeekSelector',
   component: WeekSelector,
-  args: { week: 6, onChange: fn(), min: 1, max: 18 },
+  args: { week: 6, onChange: fn(), isOverride: false, onReset: fn(), min: 1, max: 18 },
 } satisfies Meta<typeof WeekSelector>
 
 export default meta
@@ -22,9 +22,12 @@ export const CurrentWeek: Story = {
 
 /** A `?week` override shows the "Current week" button, which removes it. */
 export const WeekOverride: Story = {
-  parameters: { route: '/gameday?week=6' },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Current week' })).toBeVisible()
+  args: { isOverride: true },
+  play: async ({ canvas, args }) => {
+    const reset = canvas.getByRole('button', { name: 'Current week' })
+    await expect(reset).toBeVisible()
+    await userEvent.click(reset)
+    await expect(args.onReset).toHaveBeenCalledOnce()
   },
 }
 

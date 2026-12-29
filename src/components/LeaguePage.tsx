@@ -46,7 +46,7 @@ function StandingsSkeleton({ cards }: { cards: boolean }) {
 export function LeaguePage() {
   const { config, loading: configLoading } = useDraftConfig()
   const isConfigured = Boolean(config.league_id && config.team_id)
-  const [week, setWeek] = useSelectedWeek()
+  const [week, setWeek, { isOverride, reset }] = useSelectedWeek()
   const weekValue = Number(week)
   const validWeek = Number.isInteger(weekValue) && weekValue > 0
   const [view, setView] = useState<View>('standings')
@@ -133,7 +133,14 @@ export function LeaguePage() {
         data={[{ value: 'standings', label: 'Team standings' }, { value: 'player-leaders', label: 'Player leaders' }]} />
       {view === 'player-leaders' ? (
         <Stack gap="md">
-          <PlayerLeaders config={config} week={week} onWeekChange={setWeek} teamIds={teamIds} />
+          <PlayerLeaders
+            config={config}
+            week={week}
+            onWeekChange={setWeek}
+            isOverride={isOverride}
+            onReset={reset}
+            teamIds={teamIds}
+          />
         </Stack>
       ) : (
         <Stack gap="md">
