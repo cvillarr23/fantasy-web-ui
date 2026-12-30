@@ -24,7 +24,7 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Flips to a win')).toBeVisible()
-    await expect(canvas.getByRole('img', { name: 'Week 16: margin -6.2 before, -6.6 after' })).toBeVisible()
+    await expect(canvas.getByRole('img', { name: 'Week 16: margin −6.2 before, −6.6 after' })).toBeVisible()
     await expect(canvas.getByRole('img', { name: 'Week 17: no margin available' })).toBeVisible()
     await expect(canvas.getByText('6 starters unchanged.')).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: 'Week 17 starters that change' }))

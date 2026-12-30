@@ -392,7 +392,6 @@ export function MoveOverviewPage() {
                   <StatTile
                     label="Projected change"
                     value={change?.total}
-                    unknownText="—"
                     info={moveGlossary.lineupImpact.text}
                     infoHref={moveGlossary.lineupImpact.href}
                     caption={change && change.counted.length > 0

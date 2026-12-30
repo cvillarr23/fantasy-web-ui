@@ -18,6 +18,7 @@ import type { TradeBuilderDraft, TradeContextControls } from '../hooks/useTradeC
 import { TradeScorePanel } from './tradeScore/TradeScorePanel'
 import { ToastLine } from './ui/ToastLine'
 import { PageHeader } from './ui/PageHeader'
+import { formatNumber } from './ui/formatNumber'
 
 interface Props {
   config: DraftConfig
@@ -171,10 +172,10 @@ function TradeBuilderForm({ config, controls, initialDraft, hideWeekSelector = f
       {result && (
         <div className="trade-result">
           <div className="trade-result-totals">
-            <span>Receiving VORP: {result.incoming_total.toFixed(1)}</span>
-            <span>Sending VORP: {result.outgoing_total.toFixed(1)}</span>
+            <span>Receiving VORP: {formatNumber(result.incoming_total)}</span>
+            <span>Sending VORP: {formatNumber(result.outgoing_total)}</span>
             <span className={result.delta_vorp >= 0 ? 'trade-delta-positive' : 'trade-delta-negative'}>
-              Net VORP: {result.delta_vorp >= 0 ? '+' : ''}{result.delta_vorp.toFixed(1)}
+              Net VORP: {formatNumber(result.delta_vorp, { signed: true })}
             </span>
           </div>
           {result.missing_player_ids.length > 0 && (

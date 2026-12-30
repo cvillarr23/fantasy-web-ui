@@ -10,7 +10,7 @@ import { backtestRunsQuery, percentOfOptimal } from './analytics/backtestData'
 import { useVorpBrowser } from './analytics/useVorpBrowser'
 import { vorpRowId } from './analytics/vorpData'
 import { PageHeader } from './ui/PageHeader'
-import { formatNumber } from './ui/formatNumber'
+import { formatNumber, formatPercent } from './ui/formatNumber'
 
 // Below this width the VORP table turns into one card per player.
 const CARDS_QUERY = '(max-width: 720px)'
@@ -59,7 +59,7 @@ export function AnalyticsPage() {
         {!runs.data && runs.error && <Badge size="lg" variant="light" color="red">Backtest unavailable</Badge>}
         {latestRun && latestPct != null && (
           <Badge component="a" href="#backtest-results" onClick={showBacktest} size="lg" variant="light">
-            Backtest {latestRun.season}: {latestPct.toFixed(0)}% of optimal
+            Backtest {latestRun.season}: {formatPercent(latestPct)} of optimal
           </Badge>
         )}
       </Group>

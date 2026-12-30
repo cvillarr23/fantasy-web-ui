@@ -51,7 +51,7 @@ export const Default: Story = {
     await expect(canvas.getByRole('radio', { name: 'Drop Jalen Pike' })).toBeChecked()
     await expect(canvas.getByText('→ Dorian Vale starts here')).toBeVisible()
     await expect(canvas.queryByText(/Waivers support one addition/)).toBeNull()
-    await expect(canvas.getByRole('img', { name: 'Week 14: margin -3.3 before, +3.2 after' })).toBeVisible()
+    await expect(canvas.getByRole('img', { name: 'Week 14: margin −3.3 before, +3.2 after' })).toBeVisible()
     await expect(canvas.getByRole('img', { name: 'Week 17: no margin available' })).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Review and submit ESPN claim' })).toBeEnabled()
   },

@@ -36,8 +36,8 @@ it('shows dashes, not zero, when a projection is missing', () => {
   const summary = renderSummary((m) => { m.opponent.team.projected = null })
   expect(summary.queryByText(/^~\d+%$/)).toBeNull()
   // The opponent's projected total and the win chance are dashes; the margin tile says so in words.
-  expect(summary.getAllByText('—')).toHaveLength(2)
-  expect(summary.queryByText('Not available')).toBeTruthy()
+  expect(summary.getAllByText('—')).toHaveLength(3)
+  expect(summary.getByLabelText('Not available')).toBeTruthy()
 })
 
 it('shows how many starters are playing and yet to play for each side', () => {

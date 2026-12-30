@@ -4,13 +4,13 @@ import { formatEvidenceValue, hasNoOfferHistory, hasOfferHistoryUnavailable, isP
 
 it('formats returned values with an explicit sign', () => {
   expect(signedScore(3.14159)).toBe('+3.1')
-  expect(signedScore(-4.44)).toBe('-4.4')
+  expect(signedScore(-4.44)).toBe('−4.4')
   expect(signedScore(0)).toBe('0.0')
   expect(signedScore(1.234, 2)).toBe('+1.23')
 })
 
 it.each([null, undefined])('never renders a missing value (%s) as zero', (value) => {
-  expect(signedScore(value)).toBe('Not available')
+  expect(signedScore(value)).toBe('—')
 })
 
 it('lists starters who enter and leave the lineup by ESPN id', () => {

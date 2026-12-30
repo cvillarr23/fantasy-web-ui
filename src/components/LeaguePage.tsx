@@ -13,7 +13,7 @@ import { EmptyState } from './ui/EmptyState'
 import { ErrorAlert } from './ui/ErrorAlert'
 import { LeagueNotConfigured } from './ui/LeagueNotConfigured'
 import { PageHeader } from './ui/PageHeader'
-import { signedScore } from './tradeScore/tradeScoreFormat'
+import { formatNumber } from './ui/formatNumber'
 import { StandingsTable } from './league/StandingsTable'
 import { PlayerLeaders } from './league/PlayerLeaders'
 import { standingsQuery } from './league/leagueQueries'
@@ -120,12 +120,12 @@ export function LeaguePage() {
         {data && rows.length > 0 && !strengthData && contextError && <Badge size="lg" variant="light" color="red">Strength unavailable</Badge>}
         {strongest && (
           <Badge component="a" href={`#${standingsRowId(strongest.row.id)}`} onClick={jumpToRow(strongest.row.id)} size="lg" variant="light" color="gray">
-            Strongest: {strongest.row.name} {signedScore(Number(strongest.z.toFixed(2)), 2)}
+            Strongest: {strongest.row.name} {formatNumber(strongest.z, { digits: 2, signed: true })}
           </Badge>
         )}
         {ours && horizon && ourDifficulty != null && Number.isFinite(ourDifficulty) && (
           <Badge size="lg" variant="light" color="gray">
-            {horizon}: {difficultyWord(ourDifficulty)} matchups ({signedScore(Number(ourDifficulty.toFixed(2)), 2)})
+            {horizon}: {difficultyWord(ourDifficulty)} matchups ({formatNumber(ourDifficulty, { digits: 2, signed: true })})
           </Badge>
         )}
       </Group>

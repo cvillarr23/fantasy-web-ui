@@ -20,7 +20,7 @@ function FormatTable({ options }: { options: FormatNumberOptions }) {
 const meta = {
   title: 'UI/formatNumber',
   component: FormatTable,
-  args: { options: { digits: 1, signed: false, signZero: false, unknown: '—' } },
+  args: { options: { digits: 1, signed: false, unknown: '—' } },
 } satisfies Meta<typeof FormatTable>
 
 export default meta
@@ -28,4 +28,3 @@ type Story = StoryObj<typeof meta>
 
 export const Plain: Story = {}
 export const Signed: Story = { args: { options: { signed: true } } }
-export const SignedWithZero: Story = { args: { options: { signed: true, signZero: true } } }

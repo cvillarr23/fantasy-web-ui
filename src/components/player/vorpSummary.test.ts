@@ -15,7 +15,7 @@ describe('vorpSummary', () => {
 
   it('explains a bye week and sums the later weeks that have VORP', () => {
     const summary = vorpSummary(player({ nfl_bye_week: 11, metrics: { '11': metric(null), '12': metric(-3), '13': metric(null), '14': metric(-5) } }), 11)
-    expect(vorpLabel(summary)).toBe('On bye · -8.0 VORP next 2 wks')
+    expect(vorpLabel(summary)).toBe('On bye · −8.0 VORP next 2 wks')
     expect(vorpCell(summary)).toBe('Bye')
   })
 

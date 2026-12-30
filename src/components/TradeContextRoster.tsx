@@ -1,7 +1,7 @@
 import { Table, Text } from '@mantine/core'
 import type { TradeContextPlayer, TradeContextTeam } from '../api/types'
 
-import { contextNumber } from './tradeContextFormat'
+import { formatNumber } from './ui/formatNumber'
 import { ByeBadge } from './player/ByeBadge'
 import { InjuryBadge, injuryBadge } from './player/InjuryBadge'
 import { EspnCells, EspnHeaders } from './player/EspnColumns'
@@ -59,5 +59,5 @@ function _injuryCell(status: string | null) {
 /** Core writes no projection for a player's bye week, so say so instead of "Unknown". */
 function _projectedCell(player: TradeContextPlayer, week: number): string {
   const projected = player.metrics[String(week)]?.projected_points
-  return projected == null && player.nfl_bye_week === week ? 'Bye' : contextNumber(projected)
+  return projected == null && player.nfl_bye_week === week ? 'Bye' : formatNumber(projected)
 }

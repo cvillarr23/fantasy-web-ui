@@ -13,6 +13,7 @@ import {
   type TraceRoot,
   type TraceStage,
 } from '../api/runs'
+import { formatPercent } from './ui/formatNumber'
 import { ErrorAlert } from './ui/ErrorAlert'
 import { EmptyState } from './ui/EmptyState'
 import { TextSkeleton, SkeletonRegion } from './skeletons'
@@ -104,7 +105,7 @@ export function LinkedItem({ refType, row }: { refType: RefType; row: LinkedRow 
           <Badge variant="light">{text(row.sentiment)}</Badge>
           <Badge variant="outline">{runLabel(text(row.suggested_action))}</Badge>
           <Text size="xs" c="dimmed">
-            {Math.round(Number(row.confidence) * PERCENT)}% confidence
+            {formatPercent(Number(row.confidence) * PERCENT)} confidence
           </Text>
           <TraceLink refType={refType} id={row.id} />
         </Group>

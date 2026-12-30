@@ -3,6 +3,7 @@ import { Alert, Anchor, SimpleGrid, Stack, Text } from '@mantine/core'
 import type { PlayerSummary } from '../../api/types'
 import { formatPoints } from './popoverFormat'
 import { EmptyState } from '../ui/EmptyState'
+import { formatPercent } from '../ui/formatNumber'
 
 interface Props {
   summary: PlayerSummary
@@ -67,15 +68,11 @@ function summaryTiles(summary: PlayerSummary): TileData[] {
   if (espn?.percent_owned != null) {
     tiles.push({
       label: 'ESPN rostered',
-      value: `${formatPercent(espn.percent_owned)}%`,
-      detail: espn.percent_started != null ? `Started ${formatPercent(espn.percent_started)}%` : undefined,
+      value: formatPercent(espn.percent_owned),
+      detail: espn.percent_started != null ? `Started ${formatPercent(espn.percent_started)}` : undefined,
     })
   }
   return tiles
 }
 
 const GAME_STATUS = { not_started: 'Upcoming', in_progress: 'Live', final: 'Final' } as const
-
-function formatPercent(value: number): string {
-  return String(Math.round(value * 10) / 10)
-}

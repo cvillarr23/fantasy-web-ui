@@ -1,3 +1,5 @@
+import { formatNumber } from './formatNumber'
+
 export function ScoreValue({
   value,
   projected = false,
@@ -12,7 +14,7 @@ export function ScoreValue({
   return (
     <span className={`${projected ? 'score-value projected' : 'score-value actual'}${zero ? ' zero' : ''}`}>
       <small>{projected ? 'Projected' : 'Actual'}</small>
-      <strong>{value == null ? '—' : value.toFixed(1)}</strong>
+      <strong>{formatNumber(value)}</strong>
     </span>
   )
 }

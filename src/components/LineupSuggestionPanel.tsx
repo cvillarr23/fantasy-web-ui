@@ -5,6 +5,7 @@ import type { LineupPlayerLine, LineupRosterResponse } from '../api/types'
 import { buildSuggestions, type Suggestion } from './lineupSuggestions'
 import { PlayerStatusBadges } from './player/PlayerStatusBadges'
 import { EmptyState } from './ui/EmptyState'
+import { formatNumber } from './ui/formatNumber'
 
 interface Props {
   roster: LineupRosterResponse
@@ -43,7 +44,7 @@ export function LineupSuggestionPanel({ roster, suggestions = buildSuggestions(r
                 />
               </span>
               <Badge color={vorpDelta > 0 ? 'green' : 'gray'} size="sm">
-                VORP {vorpDelta >= 0 ? '+' : ''}{vorpDelta.toFixed(1)}
+                VORP {formatNumber(vorpDelta, { signed: true })}
               </Badge>
               {applicable && (
                 <Button size="xs" variant="light" onClick={() => onApply(starter, benchPlayer)}>

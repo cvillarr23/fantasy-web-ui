@@ -15,7 +15,7 @@ import { formatPosRank, type EspnSortKey } from './player/espnMarket'
 import { TableRowsSkeleton } from './skeletons'
 import { Pager } from './ui/Pager'
 import { ErrorAlert } from './ui/ErrorAlert'
-import { formatNumber } from './ui/formatNumber'
+import { formatNumber, formatPercent } from './ui/formatNumber'
 import { EmptyState } from './ui/EmptyState'
 
 export const FREE_AGENT_PAGE_SIZE = 25
@@ -42,10 +42,6 @@ interface Props {
   openRosterSlots: number
   /** Opens a player's popover by core player id. */
   onOpenPlayer?: (playerId: string) => void
-}
-
-function signed(value: number): string {
-  return formatNumber(value, { signed: true, signZero: true })
 }
 
 function reviewLink(week: number, player: FreeAgentEntry, dropEspnId?: string): string {
@@ -169,11 +165,11 @@ export function FreeAgentBrowser({ config, week, openRosterSlots, onOpenPlayer }
                     <div><dt>Projected</dt><dd className="waiver-projected">{formatNumber(player.projected_points)}</dd></div>
                     <div><dt>VORP</dt><dd>{formatNumber(player.vorp_score)}</dd></div>
                     <div><dt>ESPN rank</dt><dd>{formatPosRank(player.position, player.espn?.pos_rank) ?? '—'}</dd></div>
-                    <div><dt>Started</dt><dd>{player.espn?.percent_started == null ? '—' : `${Math.round(player.espn.percent_started)}%`}</dd></div>
+                    <div><dt>Started</dt><dd>{formatPercent(player.espn?.percent_started)}</dd></div>
                   </dl>
                   <Text size="xs">
                     Drop: {player.bench_player ? player.bench_player.name : '—'}
-                    {player.bench_player && player.vorp_delta != null && ` (swap ${signed(player.vorp_delta)} VORP)`}
+                    {player.bench_player && player.vorp_delta != null && ` (swap ${formatNumber(player.vorp_delta, { signed: true })} VORP)`}
                   </Text>
                   {actions(player)}
                 </li>
@@ -216,7 +212,7 @@ export function FreeAgentBrowser({ config, week, openRosterSlots, onOpenPlayer }
                           <>
                             <Text size="sm">{player.bench_player.name}</Text>
                             {player.vorp_delta != null && (
-                              <Text size="xs" c="dimmed">Swap {signed(player.vorp_delta)} VORP</Text>
+                              <Text size="xs" c="dimmed">Swap {formatNumber(player.vorp_delta, { signed: true })} VORP</Text>
                             )}
                           </>
                         ) : (

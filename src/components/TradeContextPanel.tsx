@@ -7,7 +7,7 @@ import { useSelectedWeek, validWeek } from '../hooks/useSelectedWeek'
 import { useTradeContext } from '../hooks/useTradeContext'
 import { SkeletonRegion, TextSkeleton } from './skeletons'
 import { TradeContextRoster } from './TradeContextRoster'
-import { contextNumber } from './tradeContextFormat'
+import { formatNumber } from './ui/formatNumber'
 import { TradeContextSchedule } from './TradeContextSchedule'
 import { TradeContextProvenance } from './TradeContextProvenance'
 import type { TradeContextControls } from '../hooks/useTradeContextControls'
@@ -52,8 +52,8 @@ export function TradeContextPanel({ config, controls }: { config: DraftConfig; c
           {metric && <>
             <div><dt>Observed strength <InfoTip label="strength">{tradeGlossary.strength}</InfoTip></dt><dd>{metric.teams_with_strength}/{Object.keys(data.teams).length} teams</dd></div>
             <div><dt>Strength source</dt><dd>{metric.source}</dd></div>
-            <div><dt>League mean</dt><dd>{contextNumber(metric.league_mean)}</dd></div>
-            <div><dt>Standard deviation</dt><dd>{contextNumber(metric.league_stddev)}</dd></div>
+            <div><dt>League mean</dt><dd>{formatNumber(metric.league_mean)}</dd></div>
+            <div><dt>Standard deviation</dt><dd>{formatNumber(metric.league_stddev)}</dd></div>
           </>}
         </dl>
         <TradeContextProvenance snapshot={data.roster_snapshot} />

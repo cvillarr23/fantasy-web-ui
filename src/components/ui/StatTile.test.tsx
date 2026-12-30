@@ -5,9 +5,10 @@ import { StatTile } from './StatTile'
 
 afterEach(cleanup)
 
-it.each([null, undefined, Number.NaN, Number.POSITIVE_INFINITY])('uses the shared missing-score label for %s', (value) => {
+it.each([null, undefined, Number.NaN, Number.POSITIVE_INFINITY])('shows a dash with the missing-score label for %s', (value) => {
   render(<MantineProvider><StatTile label="Gain" value={value} /></MantineProvider>)
-  expect(screen.getByText('Not available')).toBeTruthy()
+  expect(screen.getByText('—')).toBeTruthy()
+  expect(screen.getByLabelText('Not available').getAttribute('title')).toBe('Not available')
 })
 
 it.each([0.001, -0.001, 0.04, -0.04])('normalizes a displayed zero for %s', (value) => {
