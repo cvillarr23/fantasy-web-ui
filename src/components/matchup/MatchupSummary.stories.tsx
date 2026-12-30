@@ -21,7 +21,7 @@ export const Leading: Story = {
 export const Trailing: Story = {
   args: { opponent: { ...opponent.team, projected: 140 } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('-21.8')).toBeVisible()
+    await expect(canvas.getByText('−21.8')).toBeVisible()
     await expect(canvas.getByText('~19%')).toBeVisible()
   },
 }
@@ -29,7 +29,7 @@ export const Trailing: Story = {
 export const Unknown: Story = {
   args: { ours: { ...our_team.team, score: 0, projected: null }, opponent: { ...opponent.team, score: 0, projected: null } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Not available')).toBeVisible()
+    await expect(canvas.getByLabelText('Not available')).toBeVisible()
     await expect(canvas.queryByText('0.0')).toBeNull()
   },
 }

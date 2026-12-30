@@ -82,7 +82,7 @@ it('presents current ownership, identities, provenance and exact-week metrics', 
 it('distinguishes unknown strength, real zero, bye and unavailable pairing', async () => {
   render(view())
   await selectRival()
-  expect(screen.getAllByText('Strength unknown').length).toBeGreaterThan(0)
+  expect(screen.getAllByLabelText('Not available').length).toBeGreaterThan(0)
   expect(screen.getAllByText('Strength 0.00 average').length).toBeGreaterThan(0)
   expect(screen.getByText('Bye')).toBeTruthy()
   expect(screen.getByText('Pairing unavailable')).toBeTruthy()

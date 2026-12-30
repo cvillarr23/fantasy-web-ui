@@ -11,6 +11,7 @@ import { PlayerCard } from './player/PlayerCard'
 import { PlayerSummaryPopover } from './player/PlayerSummaryPopover'
 import { EmptyState } from './ui/EmptyState'
 import { PageHeader } from './ui/PageHeader'
+import { formatNumber } from './ui/formatNumber'
 
 interface Props {
   teamIds: string[]
@@ -182,8 +183,8 @@ function TeamColumn({
     <article className={`team-column ${isMyTeam ? 'my-team-column' : ''}`}>
       <h3>{isMyTeam ? 'Your team' : (teamNames[teamId] ?? `Team ${teamId}`)}</h3>
       <div className="team-aggregate-strip">
-        <span className="candidate-score">VORP {(aggregate?.total_vorp ?? 0).toFixed(1)}</span>
-        <span className="candidate-score">Proj {(aggregate?.total_projected_points ?? 0).toFixed(1)} pts</span>
+        <span className="candidate-score">VORP {formatNumber(aggregate?.total_vorp)}</span>
+        <span className="candidate-score">Proj {formatNumber(aggregate?.total_projected_points)} pts</span>
         {positions.map((position) => (
           <span key={position} className="position-chip">
             {position} {positionCounts[position]}
@@ -209,7 +210,7 @@ function TeamColumn({
                 ariaLabel={`Pick ${pick.pick_number}: ${displayName}. Show player summary.`}
                 before={<span className="pick-number">#{pick.pick_number}</span>}
                 player={{ id: pick.player_id ?? '', name: displayName, position: displayPosition }}
-                after={pick.vorp_score != null ? <span className="candidate-score">VORP {pick.vorp_score.toFixed(1)}</span> : null}
+                after={pick.vorp_score != null ? <span className="candidate-score">VORP {formatNumber(pick.vorp_score)}</span> : null}
                 badges={
                   <>
                     <ScarcityBadge isScarce={isScarce} />

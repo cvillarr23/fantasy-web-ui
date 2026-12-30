@@ -1,6 +1,7 @@
 import { InfoTip } from './InfoTip'
 import { tradeGlossary } from '../tradeScore/tradeGlossary'
-import { signedScore } from '../tradeScore/tradeScoreFormat'
+import { MissingNumber } from './MissingNumber'
+import { formatNumber } from './formatNumber'
 
 export interface StrengthChipProps {
   value: number | null | undefined
@@ -22,7 +23,7 @@ export function StrengthChip({ value, label = 'Strength', info = false, words = 
   const arrow = displayed == null || displayed === 0 ? '' : displayed > 0 ? '▲ ' : '▼ '
   return (
     <span className={`strength-chip${known ? '' : ' strength-chip-unknown'} strength-chip-${tone}`}>
-      <span>{label ? `${label} ` : ''}{displayed == null ? 'unknown' : `${arrow}${signedScore(displayed, 2)} ${state}`}</span>
+      <span>{label ? `${label} ` : ''}{displayed == null ? <MissingNumber /> : `${arrow}${formatNumber(displayed, { digits: 2, signed: true })} ${state}`}</span>
       {info && <InfoTip label={label.toLowerCase() || 'strength'}>{tradeGlossary.strength}</InfoTip>}
     </span>
   )

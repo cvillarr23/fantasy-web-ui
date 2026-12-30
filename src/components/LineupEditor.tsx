@@ -295,7 +295,7 @@ function DraggablePlayerCard({
           </NoDrag>
         }
         stats={line.net_vorp !== null ? (
-          <NoDrag>VORP {line.net_vorp.toFixed(1)} <InfoTip label="VORP">{lineupGlossary.vorp}</InfoTip></NoDrag>
+          <NoDrag>VORP {formatNumber(line.net_vorp)} <InfoTip label="VORP">{lineupGlossary.vorp}</InfoTip></NoDrag>
         ) : null}
       />
       {line.ir_suggestion && (

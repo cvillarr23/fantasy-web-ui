@@ -3,6 +3,7 @@ import { Button, TextInput } from '@mantine/core'
 import { InjuryBadge } from './player/InjuryBadge'
 import { PlayerCard } from './player/PlayerCard'
 import type { PlayerSearchResult } from '../api/types'
+import { formatNumber } from './ui/formatNumber'
 
 interface Props {
   query: string
@@ -17,8 +18,8 @@ interface Props {
 function PlayerStats({ player }: { player: PlayerSearchResult }) {
   return (
     <span className="player-picker-stats">
-      {player.vorp_score !== null && <span className="candidate-score">VORP {player.vorp_score.toFixed(1)}</span>}
-      {player.projected_points !== null && <span className="candidate-score">Proj {player.projected_points.toFixed(1)}</span>}
+      {player.vorp_score !== null && <span className="candidate-score">VORP {formatNumber(player.vorp_score)}</span>}
+      {player.projected_points !== null && <span className="candidate-score">Proj {formatNumber(player.projected_points)}</span>}
       <InjuryBadge status={player.injury_status} />
     </span>
   )

@@ -13,6 +13,7 @@ import { tradeGlossary, tradeGlossaryForWeights } from '../tradeScore/tradeGloss
 import { TradeScoreBreakdown } from '../tradeScore/TradeScoreBreakdown'
 import { headToHeadWeeks, lineupChanges, scoreTone, teamNeeds } from './tradeFinderFormat'
 import { useCandidateScore, type CandidateEvidenceProps } from './useCandidateScore'
+import { formatNumber } from '../ui/formatNumber'
 
 function LineupWeek({ week, side }: { week: TradeScoreLineupWeek; side: string }) {
   const changes = lineupChanges(week)
@@ -39,7 +40,7 @@ export function TradeCandidateDetails({ context, deficits, onOpenBuilder, ...pro
   const review = new URLSearchParams([['kind', 'trade'], ['week', String(props.week)], ...c.receive.map((p) => ['add', p.espn_id]), ...c.send.map((p) => ['drop', p.espn_id])])
   return <aside aria-label="Selected trade details" className="finder-details">
     <small>SELECTED TRADE</small><h3>{c.counterparty.name}</h3>
-    <div className="finder-badges"><StrengthChip value={team?.strength.z_score} info /><span>{team?.strength.points_per_week == null ? 'Points/week unknown' : `${team.strength.points_per_week.toFixed(1)} pts/week`}</span>{h2h.length > 0 && <span className="finder-h2h">You play them wk {h2h.join(', ')}</span>}</div>
+    <div className="finder-badges"><StrengthChip value={team?.strength.z_score} info /><span>{team?.strength.points_per_week == null ? 'Points/week unknown' : `${formatNumber(team.strength.points_per_week)} pts/week`}</span>{h2h.length > 0 && <span className="finder-h2h">You play them wk {h2h.join(', ')}</span>}</div>
     <Text size="sm">{teamNeeds(deficits, c.counterparty.team_id)}</Text>
     <Text size="xs" c="dimmed">Snapshot scores · {c.scored_weeks.length} of {c.horizon_weeks.length} weeks scored</Text>
     <div className="finder-mini-tiles">
@@ -71,7 +72,7 @@ export function TradeCandidateDetails({ context, deficits, onOpenBuilder, ...pro
         const incomingBench = c.send.filter((p) => !afterIds.has(p.espn_id))
         const incomingIds = new Set(c.send.map((p) => p.espn_id))
         return <div key={week.week} className="finder-full-lineup"><strong>Their starters after the trade · Wk {week.week}</strong>
-          {week.starters_after.map((p) => <div key={p.espn_id} className={incomingIds.has(p.espn_id) ? 'finder-positive' : ''}>{p.position} · {p.name || p.espn_id} {incomingIds.has(p.espn_id) && '(incoming)'} <span>{p.vorp_score.toFixed(1)}</span></div>)}
+          {week.starters_after.map((p) => <div key={p.espn_id} className={incomingIds.has(p.espn_id) ? 'finder-positive' : ''}>{p.position} · {p.name || p.espn_id} {incomingIds.has(p.espn_id) && '(incoming)'} <span>{formatNumber(p.vorp_score)}</span></div>)}
           {c.receive.map((p) => <div key={p.espn_id} className="finder-leaving">{p.position} · {p.name || p.espn_id} (outgoing)</div>)}
           {displaced.map((p) => <div key={p.espn_id} className="finder-leaving">{p.position} · {p.name || p.espn_id} (to bench)</div>)}
           {incomingBench.map((p) => <div key={p.espn_id} className="finder-positive">{p.position} · {p.name || p.espn_id} (incoming · bench)</div>)}

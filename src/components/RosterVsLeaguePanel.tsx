@@ -2,15 +2,12 @@ import { ListRowsSkeleton } from './skeletons'
 import type { DraftStatusResponse } from '../api/types'
 import { buildPositionComparisonRows } from './positionComparison'
 import { EmptyState } from './ui/EmptyState'
+import { formatNumber } from './ui/formatNumber'
 
 interface Props {
   status: DraftStatusResponse | null
   myTeamId: string
   loading?: boolean
-}
-
-function formatLeagueMean(value: number): string {
-  return value.toFixed(1)
 }
 
 export function RosterVsLeaguePanel({ status, myTeamId, loading = false }: Props) {
@@ -34,7 +31,7 @@ export function RosterVsLeaguePanel({ status, myTeamId, loading = false }: Props
             <li key={row.position} className="roster-comparison-row">
               <span className="roster-position">{row.position}</span>
               <span>Yours {row.yourCount}</span>
-              <span>League avg {formatLeagueMean(row.leagueMean)}</span>
+              <span>League avg {formatNumber(row.leagueMean)}</span>
               <span>Rank {row.rank}/{row.teamCount}</span>
             </li>
           ))}

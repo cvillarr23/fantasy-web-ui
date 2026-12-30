@@ -2,6 +2,8 @@ import { Badge, Stack, Table, Text } from '@mantine/core'
 import type { TradeScore, TradeScoreLineupWeek } from '../../api/types'
 import { InfoTip } from '../ui/InfoTip'
 import { StrengthChip } from '../ui/StrengthChip'
+import { MissingNumber } from '../ui/MissingNumber'
+import { formatNumber } from '../ui/formatNumber'
 import { lineupMoves, signedScore } from './tradeScoreFormat'
 import { tradeGlossaryForWeights } from './tradeGlossary'
 import { reasonLabel } from './tradeScoreReasons'
@@ -46,7 +48,7 @@ export function WeeklyLineupTable({ score, teamNames }: { score: TradeScore; tea
                 <StrengthChip value={row.our_opponent_z} />{row.head_to_head && <Badge size="xs">Head-to-head</Badge>}
               </Stack>}</Table.Td>
               <Table.Td><Changes week={ours} /></Table.Td>
-              <Table.Td>{row.our_multiplier == null ? 'Unknown' : `×${row.our_multiplier.toFixed(2)}`}</Table.Td>
+              <Table.Td>{row.our_multiplier == null ? <MissingNumber /> : `×${formatNumber(row.our_multiplier, { digits: 2 })}`}</Table.Td>
               <Table.Td><Changes week={theirs} /></Table.Td>
               {/* Only the weekly product is derived; aggregate terms always come from core. */}
               <Table.Td>{signedScore(ours && row.our_multiplier != null ? ours.delta * row.our_multiplier : null)}</Table.Td>

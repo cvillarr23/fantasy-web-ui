@@ -13,7 +13,7 @@ it('shows rest of season, the playoff-cost badge and the acceptance percent on a
   view(acceptanceScore())
   const tiles = within(screen.getByLabelText('Score terms summary'))
   expect(tiles.getByText('Rest of season')).toBeTruthy()
-  expect(tiles.getByText('-2.3')).toBeTruthy()
+  expect(tiles.getByText('−2.3')).toBeTruthy()
   expect(screen.getAllByText('Costs playoff value').length).toBeGreaterThan(0)
   expect(within(screen.getByLabelText('Acceptance likelihood', { selector: 'p' })).getByText('62%')).toBeTruthy()
 })

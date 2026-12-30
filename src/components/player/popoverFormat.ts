@@ -1,4 +1,5 @@
 import type { NewsSource, ScoreBreakdownLine, WeeklyPoints } from '../../api/types'
+import { formatNumber } from '../ui/formatNumber'
 
 export const NEWS_SOURCES: Record<NewsSource, { label: string; chip: string; color: string }> = {
   espn_news: { label: 'ESPN', chip: 'E', color: 'red' },
@@ -17,9 +18,7 @@ export function relativeTime(iso: string, now: number = Date.now()): string {
 }
 
 export function formatPoints(points: number | null | undefined, signed = false): string {
-  if (points == null) return '—'
-  const text = (Math.round(points * 10) / 10).toFixed(1).replace('-', '−')
-  return signed && points > 0 ? `+${text}` : text
+  return formatNumber(points, { signed })
 }
 
 /** "98 yds", "1 TD", or a dash when core has no count (the other line, an older snapshot). */

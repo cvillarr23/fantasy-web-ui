@@ -44,7 +44,7 @@ export const Default: Story = {
     await expect(table.getByRole('link', { name: 'Gridiron Gang' })).toHaveAttribute('href', '/gameday?week=7')
     await expect(table.getByRole('link', { name: 'Red Zone Raiders' })).toHaveAttribute('href', '/gameday?week=7&team=3')
     await expect(table.getByRole('link', { name: 'View Hail Mary Heroes matchup' })).toHaveAttribute('href', '/gameday?week=7&team=8')
-    await expect(table.getByText('▼ -0.62 easy')).toBeVisible()
+    await expect(table.getByText('▼ −0.62 easy')).toBeVisible()
     await expect(table.getByText('▲ +1.32 strong')).toBeVisible()
     await expect(table.queryByText('Actual')).toBeNull()
     await expect(canvas.queryByRole('button', { name: 'Next' })).toBeNull()
@@ -102,7 +102,7 @@ export const StrengthUnavailable: Story = {
   play: async ({ canvas }) => {
     await expect(await canvas.findByText(/could not be loaded, so those columns show unknown/)).toBeVisible()
     await expect(canvas.getByText('Strength unavailable')).toBeVisible()
-    await expect(canvas.getAllByText('unknown').length).toBeGreaterThan(0)
+    await expect(canvas.getAllByLabelText('Not available').length).toBeGreaterThan(0)
     await expect(canvas.getByRole('link', { name: 'Red Zone Raiders' })).toBeVisible()
   },
 }
@@ -112,7 +112,7 @@ export const Phone: Story = {
   play: async ({ canvas, canvasElement }) => {
     const card = within(await canvas.findByRole('article', { name: 'Red Zone Raiders' }))
     await expect(card.getByRole('link', { name: 'View matchup ›' })).toHaveAttribute('href', '/gameday?week=7&team=3')
-    await expect(await card.findByText('Upcoming ▼ -0.21 average')).toBeVisible()
+    await expect(await card.findByText('Upcoming ▼ −0.21 average')).toBeVisible()
     const root = canvasElement.ownerDocument.documentElement
     await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth)
   },

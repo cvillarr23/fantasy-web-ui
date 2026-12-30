@@ -3,7 +3,8 @@ import type { TradeCandidatePlayer } from '../../api/tradeCandidateTypes'
 import { InfoTip } from '../ui/InfoTip'
 import { InjuryBadge } from '../player/InjuryBadge'
 import { tradeGlossary, tradeGlossaryForWeights } from '../tradeScore/tradeGlossary'
-import { percentText, restOfSeasonText, signedScore } from '../tradeScore/tradeScoreFormat'
+import { percentText, signedScore } from '../tradeScore/tradeScoreFormat'
+import { formatNumber } from '../ui/formatNumber'
 import { GainBreakdown } from './GainBreakdown'
 import { scoreTone } from './tradeFinderFormat'
 import type { CandidateEvidenceProps } from './useCandidateScore'
@@ -25,7 +26,7 @@ function PlayerChips({ players, side }: { players: TradeCandidatePlayer[]; side:
       <span className="finder-position">{p.position ?? '?'}</span>
       <span className="finder-player-name"><strong>{p.name || p.espn_id}</strong>
         {p.injury_status && <InjuryBadge status={p.injury_status} returnWeek={p.expected_return_week} />}<small>{p.nfl_team ?? 'Team unknown'} · bye {p.nfl_bye_week == null ? 'unknown' : `wk ${p.nfl_bye_week}`}</small></span>
-      <span className="finder-vorp">{p.vorp == null ? '—' : p.vorp.toFixed(1)}<small>VORP</small></span>
+      <span className="finder-vorp">{formatNumber(p.vorp)}<small>VORP</small></span>
     </div>)}
   </div>
 }
@@ -51,7 +52,7 @@ export function TradeCandidateRow({ selected, onSelect, ...props }: CandidateEvi
     </div>
     <div role="cell"><span className="finder-mobile-label">Theirs</span><GainBreakdown {...props} side="counterparty" /></div>
     <div role="cell"><span className="finder-mobile-label">Rest of season</span>
-      <strong className={scoreTone(c.rest_of_season_value ?? null)}>{restOfSeasonText(c.rest_of_season_value)}</strong>
+      <strong className={scoreTone(c.rest_of_season_value ?? null)}>{formatNumber(c.rest_of_season_value, { signed: true })}</strong>
       {c.costs_playoff_value && <small className="finder-playoff-cost">Costs playoff value</small>}
     </div>
     <div role="cell"><span className="finder-mobile-label">Final</span><strong className={scoreTone(c.final_score)}>{signedScore(c.final_score)}</strong></div>

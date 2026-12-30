@@ -1,6 +1,7 @@
 import { Table, UnstyledButton } from '@mantine/core'
 import type { EspnOwnership } from '../../api/types'
 import { formatChange, formatPosRank, isCold, type EspnSort, type EspnSortKey } from './espnMarket'
+import { formatPercent } from '../ui/formatNumber'
 
 const COLUMNS: { key: EspnSortKey; label: string }[] = [
   { key: 'rank', label: 'ESPN Rk' },
@@ -30,17 +31,13 @@ export function EspnHeaders({ sort, onSort }: { sort: EspnSort | null; onSort: (
   )
 }
 
-function percent(value: number | null | undefined): string {
-  return value === null || value === undefined ? '—' : `${Math.round(value)}%`
-}
-
 export function EspnCells({ position, espn }: { position?: string | null; espn?: EspnOwnership | null }) {
   const change = formatChange(espn?.percent_change)
   return (
     <>
       <Table.Td title={espn ? 'ESPN positional rank, all leagues' : undefined}>{formatPosRank(position, espn?.pos_rank ?? null) ?? '—'}</Table.Td>
-      <Table.Td className={isCold(espn) ? 'espn-cell-cold' : undefined}>{percent(espn?.percent_started)}</Table.Td>
-      <Table.Td>{percent(espn?.percent_bench)}</Table.Td>
+      <Table.Td className={isCold(espn) ? 'espn-cell-cold' : undefined}>{formatPercent(espn?.percent_started)}</Table.Td>
+      <Table.Td>{formatPercent(espn?.percent_bench)}</Table.Td>
       <Table.Td className={change ? `espn-change-${change.tone}` : undefined}>{change?.text ?? '—'}</Table.Td>
     </>
   )

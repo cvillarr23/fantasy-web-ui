@@ -88,7 +88,7 @@ it('shows live score failure separately from the stored evidence and allows retr
   render(view([sentFixture()]))
   expect(await screen.findByText(/Could not score this offer now/)).toBeTruthy()
   expect(screen.getByLabelText('Review scores').textContent).toContain('+15.9')
-  expect(screen.getByLabelText('Review scores').textContent).toContain('Not available')
+  expect(within(screen.getByLabelText('Review scores')).getAllByLabelText('Not available').length).toBeGreaterThan(0)
   scoring()
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
   await waitFor(() => expect(screen.queryByText(/Could not score this offer now/)).toBeNull())
@@ -97,7 +97,7 @@ it('labels unavailable approval evidence and preserves signed C* with a single g
   const score = completeScore(); score.score.counterparty_weighted_benefit = -0.2
   scoring(score)
   render(view([sentFixture()]))
-  expect(await screen.findByText('-0.2')).toBeTruthy()
+  expect(await screen.findByText('−0.2')).toBeTruthy()
   expect(screen.getByText(/approval-time re-score not recorded/)).toBeTruthy()
   fireEvent.focus(screen.getByRole('button', { name: 'What is cost of helping them?' }))
   expect((await screen.findByRole('tooltip')).textContent).toBe("Their lineup gain turned into a penalty on our score. It's weighted heavily in weeks we face them and lightly (×0.25) otherwise. Usually a small negative number.")

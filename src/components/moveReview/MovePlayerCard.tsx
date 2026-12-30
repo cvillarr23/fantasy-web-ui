@@ -8,6 +8,7 @@ import { PlayerCard } from '../player/PlayerCard'
 import { InfoTip } from '../ui/InfoTip'
 import { ScoreValue } from '../ui/ScoreValue'
 import { moveGlossary } from './moveGlossary'
+import { formatNumber } from '../ui/formatNumber'
 
 export type MoveTag = 'add' | 'drop' | 'in' | 'out' | 'bench'
 
@@ -61,7 +62,7 @@ export function MovePlayerCard({ player, line, week, points, tag, interactive = 
         </span>
       }
       stats={vorp != null ? (
-        <span>VORP {vorp.toFixed(1)} <InfoTip label="VORP" href={moveGlossary.vorp.href}>{moveGlossary.vorp.text}</InfoTip></span>
+        <span>VORP {formatNumber(vorp)} <InfoTip label="VORP" href={moveGlossary.vorp.href}>{moveGlossary.vorp.text}</InfoTip></span>
       ) : null}
       after={<ScoreValue value={projected} projected />}
     />

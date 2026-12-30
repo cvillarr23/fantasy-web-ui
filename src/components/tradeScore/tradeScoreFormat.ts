@@ -1,4 +1,5 @@
 import { reasonLabel } from './tradeScoreReasons'
+import { formatNumber, formatPercent } from '../ui/formatNumber'
 import type { ProposalEvaluation, ScoringVersion, TradeScore, TradeScoreLineupWeek, TradeScoreRequest, TradeScoreStarter } from '../../api/types'
 
 const SCORING_VERSION_PATTERN = /^trade-score-v[1-9]\d*$/
@@ -8,22 +9,13 @@ export function isScoringVersion(value: unknown): value is ScoringVersion {
   return typeof value === 'string' && SCORING_VERSION_PATTERN.test(value)
 }
 
-/** Formats a value core returned. A missing value is unknown, so it never reads as zero. */
 export function signedScore(value: number | null | undefined, digits = 1): string {
-  if (value == null) return 'Not available'
-  const text = value.toFixed(digits)
-  return value > 0 ? `+${text}` : text
+  return formatNumber(value, { digits, signed: true })
 }
 
-/** Rest-of-season value R. Null means core could not score any week (unknown, not zero), worded like
- * StatTile; undefined is a field an older row never stored; a real 0.0 reads as a number. */
-export function restOfSeasonText(value: number | null | undefined): string {
-  return value === undefined ? '—' : signedScore(value)
-}
-
-/** A probability as a whole percent. Missing means the estimate wasn't stored, not 0%. */
-export function percentText(likelihood: number | null | undefined, missing = '—'): string {
-  return likelihood == null || !Number.isFinite(likelihood) ? missing : `${Math.round(likelihood * 100)}%`
+/** A probability on a 0-1 scale as a whole percent. Missing means the estimate wasn't stored, not 0%. */
+export function percentText(likelihood: number | null | undefined): string {
+  return likelihood == null ? '—' : formatPercent(likelihood * 100)
 }
 
 /** core's `no_offer_history` means the counterparty has no offers on record with us. */

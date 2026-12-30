@@ -1,4 +1,5 @@
 import type { Margin } from './moveReviewModel'
+import { formatNumber } from '../ui/formatNumber'
 
 interface Props {
   week: number
@@ -29,7 +30,7 @@ export function MarginDumbbell({ week, margin, extent }: Props) {
   const to = x(margin.after)
   const tone = margin.after >= 0 ? 'win' : 'loss'
   const dir = to >= from ? 1 : -1
-  const label = `Week ${week}: margin ${signed(margin.before)} before, ${signed(margin.after)} after`
+  const label = `Week ${week}: margin ${formatNumber(margin.before, { signed: true })} before, ${formatNumber(margin.after, { signed: true })} after`
   return (
     <svg className={`margin-dumbbell is-${tone}`} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
       <rect x={PAD} y={4} width={zero - PAD} height={H - 8} className="margin-dumbbell-loss-zone" />
@@ -43,8 +44,4 @@ export function MarginDumbbell({ week, margin, extent }: Props) {
       <circle cx={to} cy={H / 2} r={5} className="margin-dumbbell-after" />
     </svg>
   )
-}
-
-function signed(value: number): string {
-  return `${value > 0.05 ? '+' : ''}${value.toFixed(1)}`
 }

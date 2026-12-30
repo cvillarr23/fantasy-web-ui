@@ -1,4 +1,5 @@
 import type { TradeContextPlayer } from '../../api/tradeContextTypes'
+import { formatNumber } from '../ui/formatNumber'
 
 type Reason = 'bye' | 'out' | 'none'
 
@@ -23,16 +24,16 @@ export function vorpSummary(player: Pick<TradeContextPlayer, 'metrics' | 'nfl_by
 
 /** Short card label, e.g. "6.4 VORP", "On bye · -8.0 VORP next 3 wks", "IR · no projection". */
 export function vorpLabel(summary: VorpSummary): string {
-  if (summary.kind === 'week') return `${summary.vorp.toFixed(1)} VORP`
+  if (summary.kind === 'week') return `${formatNumber(summary.vorp)} VORP`
   if (summary.kind === 'missing' && summary.reason === 'none') return 'No projection'
   const reason = _reasonLabel(summary.reason, summary.status)
   if (summary.kind === 'missing') return `${reason} · no projection`
-  return `${reason} · ${summary.vorp.toFixed(1)} VORP next ${summary.weeks} wk${summary.weeks === 1 ? '' : 's'}`
+  return `${reason} · ${formatNumber(summary.vorp)} VORP next ${summary.weeks} wk${summary.weeks === 1 ? '' : 's'}`
 }
 
 /** Table-cell label for the viewed week only: the number, or the reason it has none. */
 export function vorpCell(summary: VorpSummary): string {
-  if (summary.kind === 'week') return summary.vorp.toFixed(1)
+  if (summary.kind === 'week') return formatNumber(summary.vorp)
   if (summary.reason === 'bye') return 'Bye'
   return summary.reason === 'out' ? summary.status! : 'Unknown'
 }

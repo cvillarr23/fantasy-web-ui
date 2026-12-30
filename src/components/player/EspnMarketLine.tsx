@@ -1,21 +1,18 @@
 import type { EspnOwnership } from '../../api/types'
 import { espnTooltip, formatChange, formatPosRank, hasEspnData, isCold } from './espnMarket'
+import { formatPercent } from '../ui/formatNumber'
 
 interface Props {
   position?: string | null
   espn?: EspnOwnership | null
 }
 
-function formatPercent(value: number | null): string | null {
-  return value === null ? null : `${Math.round(value)}%`
-}
-
 /** ESPN's league-wide market signal under a player's name; renders nothing without data. */
 export function EspnMarketLine({ position, espn }: Props) {
   if (!hasEspnData(espn)) return null
   const rank = formatPosRank(position, espn.pos_rank)
-  const started = formatPercent(espn.percent_started)
-  const bench = formatPercent(espn.percent_bench)
+  const started = espn.percent_started == null ? null : formatPercent(espn.percent_started)
+  const bench = espn.percent_bench == null ? null : formatPercent(espn.percent_bench)
   const change = formatChange(espn.percent_change)
   const parts = [
     rank && <b key="rank">{rank}</b>,

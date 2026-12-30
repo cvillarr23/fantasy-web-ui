@@ -1,4 +1,5 @@
 import type { EspnOwnership } from '../../api/types'
+import { formatPercent } from '../ui/formatNumber'
 
 /** Start% below this marks a player as one ESPN managers mostly bench. */
 export const COLD_START_PERCENT = 25
@@ -27,12 +28,8 @@ export function formatChange(change: number | null | undefined): { text: string;
   return points > 0 ? { text: `▲${points}`, tone: 'up' } : { text: `▼${-points}`, tone: 'down' }
 }
 
-function percent(value: number | null | undefined): string {
-  return value === null || value === undefined ? '—' : `${Math.round(value)}%`
-}
-
 export function espnTooltip(espn: EspnOwnership): string {
-  return `ESPN, all leagues: ${percent(espn.percent_owned)} rostered, ${percent(espn.percent_started)} started, ${percent(espn.percent_bench)} benched`
+  return `ESPN, all leagues: ${formatPercent(espn.percent_owned)} rostered, ${formatPercent(espn.percent_started)} started, ${formatPercent(espn.percent_bench)} benched`
 }
 
 interface HasEspn {
@@ -54,7 +51,7 @@ function mean(values: number[]): number {
 }
 
 function percentList(values: number[]): string {
-  return values.map((v) => `${Math.round(v)}%`).join(', ')
+  return values.map(formatPercent).join(', ')
 }
 
 function getSideSummary(starts: number[]): string {

@@ -7,6 +7,7 @@ import { useToast } from '../hooks/useToast'
 import type { DraftRecommendation } from '../api/types'
 import { ToastLine } from './ui/ToastLine'
 import { EmptyState } from './ui/EmptyState'
+import { formatNumber } from './ui/formatNumber'
 
 interface Props {
   recommendation: DraftRecommendation
@@ -53,7 +54,7 @@ export function RecommendationPanel({ recommendation, pickNumber, isMyTurn, onDr
                   <PlayerCard
                     variant="row"
                     player={{ id: c.player_id, name: c.name, position: c.position, espn: c.espn }}
-                    stats={`VORP ${c.vorp_score.toFixed(1)}`}
+                    stats={`VORP ${formatNumber(c.vorp_score)}`}
                   />
                   {/* The click bot addresses ESPN's DOM by ESPN's own player id, so a player
                       missing from the crosswalk genuinely cannot be drafted from here. Blocking
@@ -110,7 +111,7 @@ export function RecommendationPanel({ recommendation, pickNumber, isMyTurn, onDr
                   team: suggestion.team,
                   espn: suggestion.espn,
                 }}
-                stats={suggestion.vorp_score !== null ? `VORP ${suggestion.vorp_score.toFixed(1)}` : null}
+                stats={suggestion.vorp_score !== null ? `VORP ${formatNumber(suggestion.vorp_score)}` : null}
               />
               {/* espn_player_id is always present whenever this object exists at all (the
                   backend never resolves a suggestion without one), so unlike the left

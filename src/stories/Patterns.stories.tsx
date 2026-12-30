@@ -44,8 +44,8 @@ export const SignedValues: Story = {
   </Group>,
   play: async ({ canvas }) => {
     await expect(canvas.getByText('+12.6')).toBeVisible()
-    await expect(canvas.getByText('-2.2')).toBeVisible()
-    await expect(canvas.getByText('Strength unknown')).toBeVisible()
+    await expect(canvas.getByText('−2.2')).toBeVisible()
+    await expect(canvas.getAllByLabelText('Not available').length).toBeGreaterThan(0)
   },
 }
 

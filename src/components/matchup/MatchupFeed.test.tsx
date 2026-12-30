@@ -27,7 +27,7 @@ it('colors each row\'s stripe by side and news', () => {
 it('shows positive deltas green, negative in the error color, and a dash for an unknown one', () => {
   renderFeed()
   expect(screen.getByText('+1.2').className).toContain('feed-delta-positive')
-  expect(screen.getByText('-2.0').className).toContain('feed-delta-negative')
+  expect(screen.getByText('−2.0').className).toContain('feed-delta-negative')
   expect(screen.getByText('—').className).not.toContain('feed-delta-positive')
 })
 

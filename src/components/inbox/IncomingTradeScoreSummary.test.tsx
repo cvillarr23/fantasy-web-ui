@@ -51,6 +51,6 @@ it.each([
     </MantineProvider>,
   )
   expect(screen.getByText('Score unavailable')).toBeTruthy()
-  expect(screen.getByText('Not available')).toBeTruthy()
+  expect(screen.getAllByText('—').length).toBeGreaterThan(0)
   expect(screen.queryByText(/^[+-]?0\.00$/)).toBeNull()
 })

@@ -49,7 +49,7 @@ export const PositiveAverage: Story = {
 export const NegativeAverage: Story = {
   args: { value: -0.42 },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Strength ▼ -0.42 average').parentElement).toHaveStyle({ color: palette.projected })
+    await expect(canvas.getByText('Strength ▼ −0.42 average').parentElement).toHaveStyle({ color: palette.projected })
   },
 }
 export const DeadBand: Story = {
@@ -61,7 +61,7 @@ export const DeadBand: Story = {
 export const NegativeDeadBand: Story = {
   args: { value: -0.05 },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Strength ▼ -0.05 average').parentElement).toHaveStyle({ color: palette.secondary })
+    await expect(canvas.getByText('Strength ▼ −0.05 average').parentElement).toHaveStyle({ color: palette.secondary })
   },
 }
 export const RoundedStrong: Story = { args: { value: 0.496 } }
@@ -74,7 +74,7 @@ export const TableValue: Story = {
 export const RoundedDeadBand: Story = {
   render: () => <><StrengthChip value={0.05} /><StrengthChip value={0.054} /><StrengthChip value={-0.05} /><StrengthChip value={-0.054} /></>,
   play: async ({ canvas }) => {
-    for (const label of ['Strength ▲ +0.05 average', 'Strength ▼ -0.05 average']) {
+    for (const label of ['Strength ▲ +0.05 average', 'Strength ▼ −0.05 average']) {
       const values = canvas.getAllByText(label)
       await expect(values).toHaveLength(2)
       for (const value of values) await expect(value.parentElement).toHaveStyle({ color: palette.secondary })

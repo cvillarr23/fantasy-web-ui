@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react'
 import { SimpleGrid } from '@mantine/core'
 import { StatTile } from '../ui/StatTile'
 import { ScoreVerdict } from './ScoreVerdict'
 import { WeeklyLineupTable } from './WeeklyLineupTable'
 import { InfoTip } from '../ui/InfoTip'
+import { MissingNumber } from '../ui/MissingNumber'
+import { formatNumber } from '../ui/formatNumber'
 import { StrengthChip } from '../ui/StrengthChip'
 import { tradeGlossaryForWeights, type TradeGlossary } from './tradeGlossary'
 import { Badge, Group, List, Stack, Table, Text } from '@mantine/core'
@@ -10,10 +13,14 @@ import type { TradeScore, TradeScoreByeCoverage, TradeScoreRestOfSeason, TradeSc
 import { TradeContextProvenance } from '../TradeContextProvenance'
 import { AcceptanceTerms } from './AcceptanceTerms'
 import { reasonLabel } from './tradeScoreReasons'
-import { lineupMoves, percentText, restOfSeasonText, signedScore } from './tradeScoreFormat'
+import { lineupMoves, percentText, signedScore } from './tradeScoreFormat'
 
 // Presentation only: every number below is a field core returned. Nothing is summed or
 // weighted here, so this page can never disagree with the scorer it explains.
+
+function scoreText(value: number | null | undefined, digits = 1): ReactNode {
+  return value == null ? <MissingNumber /> : signedScore(value, digits)
+}
 
 function ReasonList({ codes }: { codes: string[] }) {
   return (
@@ -32,23 +39,25 @@ function ReasonList({ codes }: { codes: string[] }) {
 function rawVorpCells(score: TradeScore) {
   const { raw_vorp: raw } = score
   const missing = new Set(raw.missing_player_ids)
-  const side = (players: TradeScore['send'], total: number) => {
+  const side = (players: TradeScore['send'], total: number): { known: boolean; partial: boolean; text: ReactNode } => {
     const uncounted = players.filter((p) => !p.player_id || missing.has(p.player_id)).length
-    if (players.length > 0 && uncounted === players.length) return { known: false, partial: false, text: 'Not available' }
-    return { known: true, partial: uncounted > 0, text: uncounted ? `${total.toFixed(1)} (incomplete)` : total.toFixed(1) }
+    if (players.length > 0 && uncounted === players.length) return { known: false, partial: false, text: <MissingNumber /> }
+    const shown = formatNumber(total)
+    return { known: true, partial: uncounted > 0, text: uncounted ? `${shown} (incomplete)` : shown }
   }
   const received = side(score.receive, raw.incoming_total)
   const sent = side(score.send, raw.outgoing_total)
-  const net = !received.known || !sent.known ? 'Not available'
-    : received.partial || sent.partial ? `${signedScore(raw.delta_vorp)} (incomplete)` : signedScore(raw.delta_vorp)
+  const net = !received.known || !sent.known ? <MissingNumber />
+    : received.partial || sent.partial ? `${formatNumber(raw.delta_vorp, { signed: true })} (incomplete)`
+      : formatNumber(raw.delta_vorp, { signed: true })
   return { received: received.text, sent: sent.text, net }
 }
 
-function weight(value: number | null): string {
-  return value == null ? 'Unknown' : `×${value.toFixed(2)}`
+function weight(value: number | null): ReactNode {
+  return value == null ? <MissingNumber /> : `×${formatNumber(value, { digits: 2 })}`
 }
 
-function TermRow({ label, value, detail }: { label: string; value: string; detail: string }) {
+function TermRow({ label, value, detail }: { label: string; value: ReactNode; detail: string }) {
   return (
     <Table.Tr aria-label={label}>
       <Table.Th scope="row">{label} <InfoTip label={label.toLowerCase()}>{detail}</InfoTip></Table.Th>
@@ -59,9 +68,9 @@ function TermRow({ label, value, detail }: { label: string; value: string; detai
 
 // A component's own row stands in for it only when its evidence block is present; otherwise the
 // generic row still lists it, formatted for what it is (R is unavailable when null, acceptance is a percent).
-function componentValue(key: string, value: number | null): string {
-  if (key === 'acceptance_likelihood') return percentText(value, 'Not available')
-  if (key === 'rest_of_season') return restOfSeasonText(value)
+function componentValue(key: string, value: number | null): ReactNode {
+  if (value == null) return <MissingNumber />
+  if (key === 'acceptance_likelihood') return percentText(value)
   return signedScore(value)
 }
 
@@ -140,26 +149,26 @@ export function TradeScoreBreakdown({ score, teamNames, builder = false }: {
               detail={glossary.vorp} />
             <TermRow label={`Raw VORP net (week ${raw.week})`} value={rawCells.net}
               detail={`Received minus sent, week ${raw.week} only; it ignores lineups and schedule.`} />
-            <TermRow label="Our lineup gain (G)" value={signedScore(terms.our_lineup_gain)}
+            <TermRow label="Our lineup gain (G)" value={scoreText(terms.our_lineup_gain)}
               detail={glossary.ourLineupGain} />
-            <TermRow label="Our weighted gain (G*)" value={signedScore(terms.our_weighted_gain)}
+            <TermRow label="Our weighted gain (G*)" value={scoreText(terms.our_weighted_gain)}
               detail={glossary.ourWeightedGain} />
-            <TermRow label="Our schedule adjustment" value={signedScore(terms.our_schedule_adjustment)}
+            <TermRow label="Our schedule adjustment" value={scoreText(terms.our_schedule_adjustment)}
               detail={glossary.scheduleBoost} />
-            <TermRow label="Counterparty lineup change (I)" value={signedScore(terms.counterparty_lineup_change)}
+            <TermRow label="Counterparty lineup change (I)" value={scoreText(terms.counterparty_lineup_change)}
               detail={glossary.theirChange} />
-            <TermRow label="Cost of helping them (C*)" value={signedScore(terms.counterparty_weighted_benefit)}
+            <TermRow label="Cost of helping them (C*)" value={scoreText(terms.counterparty_weighted_benefit)}
               detail={glossary.costOfHelpingThem} />
-            {score.rest_of_season && <TermRow label="Rest of season / playoffs (R)" value={restOfSeasonText(score.rest_of_season.value)}
+            {score.rest_of_season && <TermRow label="Rest of season / playoffs (R)" value={scoreText(score.rest_of_season.value)}
               detail={restOfSeasonDetail(score.rest_of_season, glossary.restOfSeason)} />}
-            {score.acceptance && <TermRow label="Acceptance likelihood" value={percentText(score.acceptance.likelihood)}
+            {score.acceptance && <TermRow label="Acceptance likelihood" value={score.acceptance.likelihood == null ? <MissingNumber /> : percentText(score.acceptance.likelihood)}
               detail={`${glossary.acceptance} Reported only; not counted in the final score.`} />}
             {Object.entries(terms.components ?? {}).filter(([key]) => !COMPONENTS_WITH_ROWS.has(key)
               && !(key === 'rest_of_season' && score.rest_of_season) && !(key === 'acceptance_likelihood' && score.acceptance)).map(([key, component]) => (
               <TermRow key={key} label={componentLabel(key)} value={componentValue(key, component.value)}
                 detail={componentDetail(component)} />
             ))}
-            <TermRow label="Final score" value={signedScore(terms.final_score)}
+            <TermRow label="Final score" value={scoreText(terms.final_score)}
               detail={glossary.finalScore} />
           </Table.Tbody>
         </Table>
@@ -209,8 +218,8 @@ function RestOfSeasonTable({ ros, glossary }: { ros: TradeScoreRestOfSeason; glo
                 <Table.Th scope="row">{w.week}</Table.Th>
                 <Table.Td>{w.kind === 'playoff' ? 'Playoff' : 'Regular'}</Table.Td>
                 <Table.Td>{weight(w.weight)}</Table.Td>
-                <Table.Td>{unscored.has(w.week) ? 'Not scored' : signedScore(w.our_delta)}</Table.Td>
-                <Table.Td>{unscored.has(w.week) ? 'Not scored' : signedScore(w.counterparty_delta)}</Table.Td>
+                <Table.Td>{unscored.has(w.week) ? 'Not scored' : scoreText(w.our_delta)}</Table.Td>
+                <Table.Td>{unscored.has(w.week) ? 'Not scored' : scoreText(w.counterparty_delta)}</Table.Td>
               </Table.Tr>
             ))}
           </Table.Tbody>
@@ -297,13 +306,13 @@ function WeekTable({ score, teamName, glossary }: { score: TradeScore; teamName:
             return (
               <Table.Tr key={week} aria-label={`Week ${week}`}>
                 <Table.Th scope="row">{week}</Table.Th>
-                <Table.Td>{signedScore(ourDelta.get(week))}</Table.Td>
+                <Table.Td>{scoreText(ourDelta.get(week))}</Table.Td>
                 <Table.Td>
                   {opponentCell(row.our_status, row.our_opponent_team_id, row.our_opponent_z, teamName)}
                   {row.head_to_head && <Badge ml="xs">Head-to-head</Badge>}
                 </Table.Td>
                 <Table.Td>{weight(row.our_multiplier)}</Table.Td>
-                <Table.Td>{signedScore(theirDelta.get(week))}</Table.Td>
+                <Table.Td>{scoreText(theirDelta.get(week))}</Table.Td>
                 <Table.Td>
                   {row.head_to_head ? 'Us' : opponentCell(row.counterparty_status, row.counterparty_opponent_team_id, row.counterparty_opponent_z, teamName)}
                 </Table.Td>
@@ -320,10 +329,10 @@ function WeekTable({ score, teamName, glossary }: { score: TradeScore; teamName:
 function SideMoves({ team, week, playerName }: { team: string; week: TradeScoreLineupWeek; playerName: (id: string) => string }) {
   const { entered, left } = lineupMoves(week)
   const starter = (s: { name: string | null; espn_id: string; position: string; vorp_score: number }) =>
-    `${s.name || playerName(s.espn_id)} (${s.position}, ${s.vorp_score.toFixed(1)} VORP)`
+    `${s.name || playerName(s.espn_id)} (${s.position}, ${formatNumber(s.vorp_score)} VORP)`
   return (
     <div>
-      <Text size="sm" fw={600}>{team}: Lineup VORP {week.before.toFixed(1)} → {week.after.toFixed(1)} ({signedScore(week.delta)})</Text>
+      <Text size="sm" fw={600}>{team}: Lineup VORP {formatNumber(week.before)} → {formatNumber(week.after)} ({signedScore(week.delta)})</Text>
       <List size="sm">
         {entered.map((s) => <List.Item key={`in-${s.espn_id}`}>Enters: {starter(s)}</List.Item>)}
         {left.map((s) => <List.Item key={`out-${s.espn_id}`}>Leaves: {starter(s)}</List.Item>)}

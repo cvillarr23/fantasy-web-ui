@@ -9,6 +9,7 @@ import type { TradeCandidate } from '../api/tradeCandidateTypes'
 import type { DraftConfig, TeamByeOutlook, WaiverRecommendation } from '../api/types'
 import { byeFillIns, byeTradeFixes, FIXES_SHOWN } from './byeFixes'
 import { EmptyState } from './ui/EmptyState'
+import { formatNumber } from './ui/formatNumber'
 
 
 
@@ -51,7 +52,7 @@ function WaiverFixes({ waivers, to }: { waivers: ByeFixes['waivers']; to: string
               <small>{[rec.position, rec.free_agent.pro_team].filter(Boolean).join(' · ')} · free agent</small>
             </span>
             <span className="bye-fix-value" title={`Lineup gain in week ${rec.bye_fill?.week}`}>
-              +{(rec.bye_fill?.lineup_gain ?? 0).toFixed(1)} VORP
+              {formatNumber(rec.bye_fill?.lineup_gain, { signed: true })} VORP
             </span>
           </Link>
         ))}

@@ -154,9 +154,8 @@ it('shows rest of season per row, unavailable rather than zero, and sorts by it'
     candidate({ candidate_key: 'b', rest_of_season_value: null, costs_playoff_value: false }),
   ] })
   render(view())
-  expect(await screen.findByText('-2.3')).toBeTruthy()
+  expect(await screen.findByText('−2.3')).toBeTruthy()
   expect(screen.getAllByText('Costs playoff value')).toHaveLength(1)
-  expect(screen.getAllByText('Not available')).toHaveLength(1)
   expect(screen.getAllByText('—').length).toBeGreaterThan(0)
   expect(screen.queryByText('Unavailable')).toBeNull()
   fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'rest_of_season' } })

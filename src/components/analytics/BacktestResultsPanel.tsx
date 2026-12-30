@@ -8,7 +8,7 @@ import { ChartSkeleton, SkeletonRegion } from '../skeletons'
 import { EmptyState } from '../ui/EmptyState'
 import { ErrorAlert } from '../ui/ErrorAlert'
 import { InfoTip } from '../ui/InfoTip'
-import { formatNumber } from '../ui/formatNumber'
+import { formatNumber, formatPercent } from '../ui/formatNumber'
 import { analyticsGlossary } from './analyticsGlossary'
 import { backtestDetailQuery, backtestRunsQuery, backtestSummary, lineupWeeks, waiverWeeks } from './backtestData'
 
@@ -17,14 +17,11 @@ const OURS = 'var(--accent)'
 const BASELINE = 'var(--muted)'
 const OPTIMAL = 'var(--incoming)'
 
-const points = (value: number) => value.toFixed(1)
-const percent = (value: number) => `${value.toFixed(0)}%`
-const whole = (value: number) => value.toFixed(0)
 // Percent axes run from a round ten below the lowest week up to 100%, a tick every 10%.
 const percentFloor = (lowest: number) => Math.max(0, Math.floor(lowest / 10) * 10)
 const percentTicks = (lowest: number) => Array.from({ length: (100 - percentFloor(lowest)) / 10 + 1 }, (_, i) => percentFloor(lowest) + i * 10)
 // Point axes show whole numbers; tooltips keep the decimal.
-const pointAxis = { tickFormatter: whole }
+const pointAxis = { tickFormatter: (value: number) => formatNumber(value, { digits: 0 }) }
 
 type LineupChart = 'percent' | 'bench' | 'spread' | 'points'
 type WaiverChart = 'advantage' | 'points'
@@ -81,14 +78,14 @@ function LineupCard({ detail }: { detail: BacktestResultDetail }) {
   let body: ReactNode
   if (chart === 'percent') {
     body = (
-      <LineChart {...common} valueFormatter={percent}
+      <LineChart {...common} valueFormatter={formatPercent}
         yAxisProps={{ domain: [percentFloor(lowest), 100], ticks: percentTicks(lowest) }}
         referenceLines={[{ y: 100, label: 'Hindsight optimal', color: OPTIMAL }]}
         series={[{ name: 'oursPct', label: 'Ours', color: OURS }, { name: 'naivePct', label: 'Naive baseline', color: BASELINE, strokeDasharray: '5 5' }]} />
     )
   } else if (chart === 'bench') {
     body = (
-      <BarChart {...common} valueFormatter={points} yAxisProps={pointAxis}
+      <BarChart {...common} valueFormatter={formatNumber} yAxisProps={pointAxis}
         series={[{ name: 'oursBench', label: 'Ours', color: OURS }, { name: 'naiveBench', label: 'Naive baseline', color: BASELINE }]} />
     )
   } else if (chart === 'spread') {
@@ -104,12 +101,12 @@ function LineupCard({ detail }: { detail: BacktestResultDetail }) {
     body = (
       <ScatterChart h={CHART_HEIGHT} dataKey={{ x: 'pct', y: 'row' }} withLegend
         labels={{ x: 'Percent of optimal', y: 'Lineup' }}
-        valueFormatter={{ x: percent, y: rowName }}
+        valueFormatter={{ x: formatPercent, y: rowName }}
         xAxisProps={{ domain: [percentFloor(lowest), 100], ticks: percentTicks(lowest), type: 'number' }}
         yAxisProps={{ domain: [0.5, 2.5], ticks: [1, 2], tickFormatter: rowName, width: 110 }}
         referenceLines={[
-          ...(oursMean != null ? [{ x: oursMean, color: OURS, label: `avg ${percent(oursMean)}` }] : []),
-          ...(naiveMean != null ? [{ x: naiveMean, color: BASELINE, label: `avg ${percent(naiveMean)}` }] : []),
+          ...(oursMean != null ? [{ x: oursMean, color: OURS, label: `avg ${formatPercent(oursMean)}` }] : []),
+          ...(naiveMean != null ? [{ x: naiveMean, color: BASELINE, label: `avg ${formatPercent(naiveMean)}` }] : []),
         ]}
         data={[
           { name: 'Ours', color: OURS, data: weeks.flatMap((w, i) => (w.oursPct == null ? [] : [{ pct: w.oursPct, row: row(2, i) }])) },
@@ -118,7 +115,7 @@ function LineupCard({ detail }: { detail: BacktestResultDetail }) {
     )
   } else {
     body = (
-      <LineChart {...common} valueFormatter={points} yAxisProps={pointAxis}
+      <LineChart {...common} valueFormatter={formatNumber} yAxisProps={pointAxis}
         series={[
           { name: 'ours', label: 'Ours', color: OURS },
           { name: 'optimal', label: 'Hindsight optimal', color: OPTIMAL },
@@ -147,7 +144,7 @@ function WaiverCard({ detail }: { detail: BacktestResultDetail }) {
           referenceLines={[{ y: 0, color: BASELINE }]}
           series={[{ name: 'advantage', label: 'Ours minus no moves, running total', color: OPTIMAL }]} />
       ) : (
-        <LineChart h={CHART_HEIGHT} data={weeks} dataKey="week" withLegend curveType="monotone" valueFormatter={points} yAxisProps={pointAxis}
+        <LineChart h={CHART_HEIGHT} data={weeks} dataKey="week" withLegend curveType="monotone" valueFormatter={formatNumber} yAxisProps={pointAxis}
           series={[{ name: 'ours', label: 'Ours', color: OURS }, { name: 'noMoves', label: 'No moves', color: BASELINE, strokeDasharray: '5 5' }]} />
       )}
     </ChartCard>
@@ -157,7 +154,7 @@ function WaiverCard({ detail }: { detail: BacktestResultDetail }) {
 function DraftCard({ detail }: { detail: BacktestResultDetail }) {
   return (
     <ChartCard title="Draft" caption="Season points of our drafted roster and of a roster drafted by average draft position (ADP) alone.">
-      <BarChart h={CHART_HEIGHT} dataKey="category" withLegend valueFormatter={points} yAxisProps={pointAxis}
+      <BarChart h={CHART_HEIGHT} dataKey="category" withLegend valueFormatter={formatNumber} yAxisProps={pointAxis}
         data={[{ category: 'Season points', ours: detail.our_draft_points, adp: detail.pure_adp_draft_points }]}
         series={[{ name: 'ours', label: 'Ours', color: OURS }, { name: 'adp', label: 'Pure ADP', color: BASELINE }]} />
     </ChartCard>
@@ -179,7 +176,7 @@ function SummaryTiles({ detail }: { detail: BacktestResultDetail }) {
   const signed = (v: number | null) => formatNumber(v, { signed: true })
   return (
     <div className="backtest-tiles">
-      <Tile label="Lineup vs hindsight optimal" value={s.lineupPct == null ? '—' : percent(s.lineupPct)}
+      <Tile label="Lineup vs hindsight optimal" value={formatPercent(s.lineupPct)}
         detail={s.lineupVsNaivePerWeek == null ? undefined : `${signed(s.lineupVsNaivePerWeek)} pts/wk vs naive`} />
       <Tile label="Waiver moves vs no moves" value={signed(s.waiverPerWeek)} detail="pts/wk" />
       <Tile label="Draft vs pure ADP" value={signed(s.draftVsAdp)} detail="season pts" />

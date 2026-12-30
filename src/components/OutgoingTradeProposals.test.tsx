@@ -176,7 +176,7 @@ it('shows our gain, counterparty change and schedule adjustment without expandin
   expect(within(terms).getByText('+2.1')).toBeTruthy()
   expect(within(terms).getByText('Schedule boost')).toBeTruthy()
   expect(within(terms).getByText('Cost of helping them')).toBeTruthy()
-  expect(screen.getByLabelText('Counterparty lineup change').textContent).toMatch(/-4\.4 \(negative means the trade weakens them\)/)
+  expect(screen.getByLabelText('Counterparty lineup change').textContent).toMatch(/−4\.4 \(negative means the trade weakens them\)/)
 })
 
 it('shows our lineup gain on a proposal ranked by it when the final score is withheld', async () => {
@@ -187,7 +187,7 @@ it('shows our lineup gain on a proposal ranked by it when the final score is wit
   const terms = await screen.findByLabelText('Score terms summary')
   expect(within(terms).getByText('+6.3')).toBeTruthy()
   expect(within(terms).getByText('+0.8')).toBeTruthy()
-  expect(within(terms).getByText('Not available')).toBeTruthy()
+  expect(within(terms).getByLabelText('Not available')).toBeTruthy()
 })
 
 it('shows an unavailable stored score with its reasons rather than zero', async () => {
@@ -249,7 +249,7 @@ it('labels signed C* as the cost of helping them with a single corrected explana
   render(view())
   const terms = await screen.findByLabelText('Score terms summary')
   expect(within(terms).getByText('Cost of helping them')).toBeTruthy()
-  expect(within(terms).getByText('-0.2')).toBeTruthy()
+  expect(within(terms).getByText('−0.2')).toBeTruthy()
   fireEvent.focus(within(terms).getByRole('button', { name: 'What is cost of helping them?' }))
   expect((await screen.findByRole('tooltip')).textContent).toBe("Their lineup gain turned into a penalty on our score. It's weighted heavily in weeks we face them and lightly (×0.25) otherwise. Usually a small negative number.")
 })

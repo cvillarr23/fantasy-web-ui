@@ -68,9 +68,21 @@ Use light or outline badges on dark surfaces, or automatic contrast for filled b
 
 Use explicit labels as well as color: **Actual**, **Projected**, **Add to your roster**, **Drop from your roster**.
 
-- `ScoreValue` provides consistent numeric formatting.
-- Unknown data displays a dash, not zero.
-- VORP is a value comparison and must not be labeled fantasy points.
+Numbers use `formatNumber` in `src/components/ui/formatNumber.ts`; percentages already on a 0–100 scale use `formatPercent` beside it.
+
+| Case | Rule |
+| --- | --- |
+| Unknown number (null, undefined, not finite) | `—`, never 0 |
+| Zero in a signed value | `0.0`, no sign |
+| Value that rounds to zero | `0.0`, never `+0.0` or `−0.0`; the sign follows the rounded value |
+| Negative | A true minus sign (U+2212), `−1.2`, not a hyphen |
+| Points and VORP | 1 decimal |
+| Strength (z) scores and multipliers | 2 decimals: `+0.52`, `×1.08` |
+| Percentages | Whole numbers, `—` when unknown |
+
+A missing trade-score value (`StatTile`, `TradeScoreBreakdown`, `AcceptanceTerms`) shows `—`, with "Not available" as its accessible label and tooltip. Use `toFixed` directly only when the number drives a calculation or comparison, never to build a displayed string; never parse a formatted display string back into a number.
+
+VORP is a value comparison and must not be labeled fantasy points.
 
 ## Layout
 
@@ -117,9 +129,9 @@ In Storybook, the color scheme button in the toolbar renders every story in dark
 
 `InfoTip` takes a term `label` and explanation `children`. It opens on hover, keyboard focus or tap; Escape, another tap or clicking outside dismisses it. Popovers use a portal so scrolling tables do not clip them.
 
-`StrengthChip` takes a nullable numeric `value`, optional `label` (pass `''` in a table column whose header names the value), optional `words` for the high, middle and low labels (default strong, average, weak; opponent-based columns use hard, average, easy) and optional boolean `info` (default false). It displays two decimals and uses that displayed value to pick the word: at least +0.50 is strong, at most −0.50 is weak, and other values are average. Colour uses the rounded displayed value with a ±0.05 dead band: values above it are orange, values below it are blue, and values inside it are secondary. Nonzero displayed values have an up or down arrow. Unknown values use a dashed border. Opt into help for standalone chips; tables place a single InfoTip on each strength column header.
+`StrengthChip` takes a nullable numeric `value`, optional `label` (pass `''` in a table column whose header names the value), optional `words` for the high, middle and low labels (default strong, average, weak; opponent-based columns use hard, average, easy) and optional boolean `info` (default false). It displays two decimals and uses that displayed value to pick the word: at least +0.50 is strong, at most −0.50 is weak, and other values are average. Colour uses the rounded displayed value with a ±0.05 dead band: values above it are orange, values below it are blue, and values inside it are secondary. Nonzero displayed values have an up or down arrow. Unknown values show `—` and use a dashed border. Opt into help for standalone chips; tables place a single InfoTip on each strength column header.
 
-`StatTile` takes a `label`, nullable numeric `value`, optional `info`, optional `caption` and optional decimal `precision` (default 1). Values above +0.05 are teal, values below −0.05 are pink, and values inside the dead band or unavailable values use secondary text. Colour follows the rounded displayed value, and signed zero is shown without a sign. It uses `signedScore` for number formatting and the shared “Not available” label. Trade explanations live in `tradeScore/tradeGlossary.ts`; use `tradeGlossaryForWeights(score.weights)` for scored proposals so formula copy reflects the returned strength weight, z clamp and indirect factor. The static `tradeGlossary` contains only weight-independent entries. Missing or nonfinite weights produce plain explanations without formulas.
+`StatTile` takes a `label`, nullable numeric `value`, optional `info`, optional `caption` and optional decimal `precision` (default 1). Values above +0.05 are teal, values below −0.05 are pink, and values inside the dead band or unavailable values use secondary text. Colour follows the rounded displayed value, and signed zero is shown without a sign. A missing value shows `—` with “Not available” as its accessible label and tooltip. Trade explanations live in `tradeScore/tradeGlossary.ts`; use `tradeGlossaryForWeights(score.weights)` for scored proposals so formula copy reflects the returned strength weight, z clamp and indirect factor. The static `tradeGlossary` contains only weight-independent entries. Missing or nonfinite weights produce plain explanations without formulas.
 
 ## Page anatomy
 
